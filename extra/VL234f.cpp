@@ -14,8 +14,6 @@
 
 
 
-
-
 Vec4f& Vec4f::MakeUnit(int n, float k)
 {
     if (n == 0)
@@ -45,6 +43,16 @@ bool Vec4f::operator != (const Vec4f& a) const
 bool Vec4f::operator < (const Vec4f& a) const
 {
     return x < a.x && y < a.y && z < a.z && w < a.w;
+}
+
+bool Vec4f::operator > (const Vec4f& a) const
+{
+    return x > a.x && y > a.y && z > a.z && w > a.w;
+}
+
+bool Vec4f::operator <= (const Vec4f& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z && w <= a.w;
 }
 
 bool Vec4f::operator >= (const Vec4f& a) const
@@ -78,7 +86,6 @@ Vec3f proj(const Vec4f& v)
 }
 
 
-
 bool Mat2f::operator == (const Mat2f& m) const
 {
     return x == m.x && y == m.y;
@@ -87,6 +94,26 @@ bool Mat2f::operator == (const Mat2f& m) const
 bool Mat2f::operator != (const Mat2f& m) const
 {
     return x != m.x || y != m.y;
+}
+
+bool Mat2f::operator < (const Mat2f& a) const
+{
+    return x < a.x && y < a.y;
+}
+
+bool Mat2f::operator > (const Mat2f& a) const
+{
+    return x > a.x && y > a.y;
+}
+
+bool Mat2f::operator <= (const Mat2f& a) const
+{
+    return x <= a.x && y <= a.y;
+}
+
+bool Mat2f::operator >= (const Mat2f& a) const
+{
+    return x >= a.x && y >= a.y;
 }
 
 
@@ -98,7 +125,7 @@ float det(const Mat2f& m)
 #ifndef VL_NO_REAL
 Mat2f inv(const Mat2f& m)
 {
-    float  det;
+    float det;
     Mat2f result;
 
     result.x.x =  m.y.y; result.x.y = -m.x.y;
@@ -127,7 +154,6 @@ Mat2f oprod(const Vec2f& a, const Vec2f& b)
 
     return result;
 }
-
 
 
 
@@ -208,6 +234,25 @@ bool Mat3f::operator != (const Mat3f& m) const
     return x != m.x || y != m.y || z != m.z;
 }
 
+bool Mat3f::operator < (const Mat3f& a) const
+{
+    return x < a.x && y < a.y && z < a.z;
+}
+
+bool Mat3f::operator > (const Mat3f & a) const
+{
+    return x > a.x && y > a.y && z > a.z;
+}
+
+bool Mat3f::operator <= (const Mat3f& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z;
+}
+
+bool Mat3f::operator >= (const Mat3f& a) const
+{
+    return x >= a.x && y >= a.y && z >= a.z;
+}
 
 Mat3f Mat3f::operator + (const Mat3f& m) const
 {
@@ -319,7 +364,7 @@ float det(const Mat3f& m)
 #ifndef VL_NO_REAL
 Mat3f inv(const Mat3f& m)
 {
-    float  det;
+    float det;
     Mat3f adjoint;
     Mat3f result;
 
@@ -351,7 +396,6 @@ Mat3f oprod(const Vec3f& a, const Vec3f& b)
 
     return result;
 }
-
 
 
 
@@ -450,6 +494,25 @@ bool Mat4f::operator != (const Mat4f& m) const
     return x != m.x || y != m.y || z != m.z || w != m.w;
 }
 
+bool Mat4f::operator < (const Mat4f& a) const
+{
+    return x < a.x && y < a.y && z < a.z && w < a.w;
+}
+
+bool Mat4f::operator > (const Mat4f& a) const
+{
+    return x > a.x && y > a.y && z > a.z && w > a.w;
+}
+
+bool Mat4f::operator <= (const Mat4f& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z && w <= a.w;
+}
+
+bool Mat4f::operator >= (const Mat4f& a) const
+{
+    return x >= a.x && y >= a.y && z >= a.z && w >= a.w;
+}
 
 Mat4f Mat4f::operator + (const Mat4f& m) const
 {
@@ -564,7 +627,7 @@ Vec4f operator * (const Vec4f& v, const Mat4f& m)         // v * m
 
 Vec4f& operator *= (Vec4f& v, const Mat4f& m)             // v *= m
 {
-    float  t0, t1, t2;
+    float t0, t1, t2;
 
     t0   = v.x * m.x.x + v.y * m.y.x + v.z * m.z.x + v.w * m.w.x;
     t1   = v.x * m.x.y + v.y * m.y.y + v.z * m.z.y + v.w * m.w.y;
@@ -614,7 +677,7 @@ float det(const Mat4f& m)
 #ifndef VL_NO_REAL
 Mat4f inv(const Mat4f& m)
 {
-    float  det;
+    float det;
     Mat4f adjoint;
     Mat4f result;
 
@@ -650,16 +713,14 @@ Mat4f oprod(const Vec4f& a, const Vec4f& b)
 
 void Mat4f::MakeZero()
 {
-    float* data = &x.x;
-
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 16; i++)
-        data[i] = vl_zero;
+        elt[i] = vl_zero;
 }
 
 void Mat4f::MakeIdentity()
 {
-    Vec4f* row = &x;
-
+    VL_ASP_DECL(Vec* row = &x);
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j++)
             if (i == j)
@@ -670,8 +731,7 @@ void Mat4f::MakeIdentity()
 
 void Mat4f::MakeDiag(Vec4f d)
 {
-    Vec4f* row = &x;
-
+    VL_ASP_DECL(Vec* row = &x);
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j++)
             if (i == j)
@@ -682,8 +742,7 @@ void Mat4f::MakeDiag(Vec4f d)
 
 void Mat4f::MakeDiag(float k)
 {
-    Vec4f* row = &x;
-
+    VL_ASP_DECL(Vec* row = &x);
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j++)
             if (i == j)
@@ -694,10 +753,9 @@ void Mat4f::MakeDiag(float k)
 
 void Mat4f::MakeBlock(float k)
 {
-    float* data = &x.x;
-
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 16; i++)
-        data[i] = k;
+        elt[i] = k;
 }
 
 Mat3f Mat4f::AsMat3() const
@@ -1082,6 +1140,8 @@ Quatf SLerp(Quatf q, Vec3f n, float w, float t)
 
 
 
+// 2D vector transforms
+
 Mat2f CRot2f(float theta)
 {
     float s, c;
@@ -1108,18 +1168,7 @@ Mat2f RRot2f(float theta)
     return m;
 }
 
-Mat2f Scale2f(const Vec2f& s)
-{
-    Mat2f m;
-
-    m.x.x = s.x ; m.x.y = vl_0;
-    m.y.x = vl_0; m.y.y = s.y ;
-
-    return m;
-}
-
-
-// Mat3
+// 3D vector transforms
 
 Mat3f CRot3f(const Vec3f& axis, float theta)
 {
@@ -1274,16 +1323,7 @@ Mat3f RRot3f(const Vec3f& from, const Vec3f& to)
 }
 
 
-Mat3f Scale3f(const Vec3f& s)
-{
-    Mat3f m(vl_0);
-
-    m.x.x = s.x;
-    m.y.y = s.y;
-    m.z.z = s.z;
-
-    return m;
-}
+// 2D (homogeneous) point transforms
 
 Mat3f HCRot3f(float theta)
 {
@@ -1313,17 +1353,6 @@ Mat3f HRRot3f(float theta)
     return m;
 }
 
-Mat3f HScale3f(const Vec2f& s)
-{
-    Mat3f m(vl_0);
-
-    m.x.x = s.x;
-    m.y.y = s.y;
-    m.z.z = vl_1;
-
-    return m;
-}
-
 Mat3f HCTrans3f(const Vec2f& t)
 {
     Mat3f m(vl_I);
@@ -1344,8 +1373,21 @@ Mat3f HRTrans3f(const Vec2f& t)
     return m;
 }
 
+Mat3f HCAbout3f(const Mat2f& sr, const Vec2f& t)
+{
+    Vec2f tt = t - sr * t;
+    return HCRotTrans3f(sr, tt);
+}
 
-// Mat4
+Mat3f HRAbout3f(const Mat2f& sr, const Vec2f& t)
+{
+    Vec2f tt(-t);
+    tt *= sr;
+    tt += t;
+    return HRRotTrans3f(sr, tt);
+}
+
+// 3D (homogeneous) point transforms
 
 Mat4f HCRot4f(const Vec3f& axis, float theta)
 {
@@ -1407,18 +1449,6 @@ Mat4f HRRot4f(const Vec3f& from, const Vec3f& to)
     return Mat4f(m3, vl_1);
 }
 
-Mat4f HScale4f(const Vec3f& s)
-{
-    Mat4f m(vl_0);
-
-    m.x.x = s.x;
-    m.y.y = s.y;
-    m.z.z = s.z;
-    m.w.w = vl_1;
-
-    return m;
-}
-
 Mat4f HCTrans4f(const Vec3f& t)
 {
     Mat4f m(vl_I);
@@ -1441,271 +1471,149 @@ Mat4f HRTrans4f(const Vec3f& t)
     return m;
 }
 
-#ifndef VL_PRINT_BASE_H
-#define VL_PRINT_BASE_H
-
-
-
-
-// Base routines used by Print/Print234
-
-// Print according to specific format, see VL_FORMAT below
-int vl_fprintf     (FILE* file, const char* format, int n,               const float* elts, int width = 1, int precision = 3);
-int vl_fprintf     (FILE* file, const char* format, int r, int c,        const float* elts, int width = 1, int precision = 3);
-int vl_fprintf     (FILE* file, const char* format, int s, int r, int c, const float* elts, int width = 1, int precision = 3);
-
-// Print in format that can be compiled as C, 'name' is variable name.
-int vl_fprint_as_c(FILE* file, const char* name,   int n,               const float* elts, int width = 1, int precision = 3);
-int vl_fprint_as_c(FILE* file, const char* name,   int r, int c,        const float* elts, int width = 1, int precision = 3);
-int vl_fprint_as_c(FILE* file, const char* name,   int s, int r, int c, const float* elts, int width = 1, int precision = 3);
-
-// Write string according to specific format, see VL_FORMAT below. Behaviour same as unix snprintf.
-int vl_snprintf(char* str, size_t sz, const char* fmt, int n,               const float* elts, int width = 1, int precision = 3);
-int vl_snprintf(char* str, size_t sz, const char* fmt, int r, int c,        const float* elts, int width = 1, int precision = 3);
-int vl_snprintf(char* str, size_t sz, const char* fmt, int s, int r, int c, const float* elts, int width = 1, int precision = 3);
-
-// Variant that advances 'str' and reduces 'size' accordingly.
-int vl_snprintf_adv(char*& str, size_t& sz, const char* fmt, int n,               const float* elts, int width = 1, int precision = 3);
-int vl_snprintf_adv(char*& str, size_t& sz, const char* fmt, int r, int c,        const float* elts, int width = 1, int precision = 3);
-int vl_snprintf_adv(char*& str, size_t& sz, const char* fmt, int s, int r, int c, const float* elts, int width = 1, int precision = 3);
-
-int sn_adv(char*& str, size_t& size, int chars);  // Wrapper to get same behaviour from snprintf variants -- chars = sn_adv(str, sz, snprintf(str, sz, ...))
-
-#if VL_CXX_11
-// Some C++11 adapters that allow using the same '_adv' pattern as above with snprintf
-template<class... Args> int snprintf_adv   (char*& str, size_t& size, const char* fmt, Args... args);
-template<class... Args> int snprintf_append(char*  str, size_t  size, const char* fmt, Args... args);  // appends, returns size of final string
-
-// Allow direct usage with, e.g., std::string, without having to bring in the header.
-template<class S, class... Args> S& ssprintf       (S& str, const char* fmt, Args... args);
-template<class S, class... Args> S& ssprintf_append(S& str, const char* fmt, Args... args);
-template<class S, class... Args> S& ssprintf_adv   (S& str, size_t& cursor, const char* fmt, Args... args);
-
-template<class S, class... Args> S& vl_ssprintf        (S& str, const char* fmt, Args... args);
-template<class S, class... Args> S& vl_ssprintf_append (S& str, const char* fmt, Args... args);
-template<class S, class... Args> S& vl_ssprintf_adv    (S& str, size_t& cursor, const char* fmt, Args... args);
-
-// Shortcuts for fprintf(stdout, ...)
-template<class... Args> int vl_printf(Args... args);
-template<class... Args> int vl_print (Args... args);
-#endif
-
-//
-// For the 'format' argument above, you can use one of the pre-defined formats:
-//
-//   VL_FMT_VF                ->  [1.0 2.0 3.0]
-//   VL_FMT_VF_ROUND          ->  (1.0 2.0 3.0)
-//   VL_FMT_VF_COL            ->  [1.0]\n[2.0]\n[3.0]\n
-//   VL_FMT_VF_C              ->  { 1.0f, 2.0f, 3.0f }
-//   VL_FMT_VF_PY             ->  [1.0, 2.0, 3.0]
-//
-//   VL_FMT_MF                ->  [1.0 2.0]\n[3.0 4.0]\n
-//   VL_FMT_MF_INLINE         ->  [[1.0 2.0] [3.0 4.0]]
-//   VL_FMT_MF_C              ->  {\n  { 1, 2 },\n  { 3, 4 }\n}\n
-//   VL_FMT_MF_C_INLINE       ->  { { 1, 2 }, { 3, 4 } }
-//   VL_FMT_MF_PY             ->  [[1.0, 2.0],\n [3.0, 4.0]]\n
-//   VL_FMT_MF_PY_INLINE      ->  [[1.0, 2.0], [3.0, 4.0]]
-//
-// There are also '_VI' and '_MI' integer variants of these formats, e.g.,
-//
-//    vl_printf(VL_FMT_VI, Veci(...));
-//
-// For the _C formats, you can use 'D' as the type specifier, e.g., VL_FMT_VD_C,
-// to print without the 'f' suffix.
-//
-// You can also construct your own custom format with the VL_FORMAT macro:
-//
-//     VL_FORMAT(start_text, element_separator, end_text, element_format)
-//
-// For matrices the element_format is the vector format, and for vectors it's a
-// printf-style format with *.* corresponding to width/precision. E.g.,
-//
-//     vl_fprintf(stdout, VL_FORMAT("[", " ", "]", "%*.*f"), v);
-//     vl_fprintf(stdout, VL_FORMAT("", "", "", VL_FORMAT("[", " ", "]\n", "%*.*f")), m);
-//
-// Finally, you can take advantage of preprocessor string gluing to add prefixes
-// and suffixes to custom formats, e.g.,
-//
-//     vl_printf("Result: " VL_FMT_VF_INLINE " m/s\n", dir_ms);
-//     -> Result: [0.1 0.3 0.1] m/s
-//
-
-
-// --- Implementation ---------------------------------------------------------
-
-#ifndef VL_FORMAT
-
-#define VL_FORMAT(M_START, M_SEP, M_END, M_FMT) M_START "\0" M_FMT "\0\3" M_SEP "\0" M_END
-
-#define VL_FMT_F "%*.*f"
-
-#define VL_FMT_VF              VL_FORMAT("[", " ", "]", VL_FMT_F)
-#define VL_FMT_VF_ROUND        VL_FORMAT("(", " ", ")", VL_FMT_F)
-#define VL_FMT_VF_COL          VL_FORMAT("", "\n", "\n", "[ " VL_FMT_F " ]")
-#define VL_FMT_VF_C            VL_FORMAT("{ ", ", ", " }", VL_FMT_F "f")
-#define VL_FMT_VD_C            VL_FORMAT("{ ", ", ", " }", VL_FMT_F)
-#define VL_FMT_VF_PY           VL_FORMAT("[", ", ", "]", VL_FMT_F)
-
-#define VL_FMT_MF              VL_FORMAT("", "\n", "\n", VL_FMT_VF)
-#define VL_FMT_MF_INLINE       VL_FORMAT("[", " ", "]", VL_FMT_VF)
-#define VL_FMT_MF_C            VL_FORMAT("{\n", ",\n", "\n}\n", "  " VL_FMT_VF_C)
-#define VL_FMT_MF_C_INLINE     VL_FORMAT("{ ", ", ", " }", VL_FMT_VF_C)
-#define VL_FMT_MF_PY           VL_FORMAT("[", ",\n ", "]\n", VL_FMT_VF_PY)
-#define VL_FMT_MF_PY_INLINE    VL_FORMAT("[", ", ", "]", VL_FMT_VF_PY)
-
-#define VL_FMT_LF              VL_FORMAT("", ".\n", "\n", VL_FMT_MF)
-#define VL_FMT_LF_INLINE       VL_FORMAT("[", " ", "]", VL_FMT_MF_INLINE)
-#define VL_FMT_LF_C            VL_FORMAT("{\n", ",\n", "\n}\n", VL_FORMAT("  {\n", ",\n", "\n  }", "    " VL_FMT_VF_C))
-#define VL_FMT_LF_C_INLINE     VL_FORMAT("{ ", ", ", " }", VL_FMT_MF_C_INLINE)
-#define VL_FMT_LF_PY           VL_FORMAT("[", ",\n ", "]\n", VL_FORMAT("[", ",\n  ", "]", VL_FMT_VF_PY))
-#define VL_FMT_LF_PY_INLINE    VL_FORMAT("[", ", ", "]", VL_FMT_MF_PY_INLINE)
-
-#define VL_FMT_I "%*d"
-
-#define VL_FMT_VI              VL_FORMAT("[", " ", "]", VL_FMT_I)
-#define VL_FMT_VI_ROUND        VL_FORMAT("(", " ", ")", VL_FMT_I)
-#define VL_FMT_VI_COL          VL_FORMAT("", "\n", "\n", "[ " VL_FMT_I " ]")
-#define VL_FMT_VI_C            VL_FORMAT("{ ", ", ", " }", VL_FMT_I)
-#define VL_FMT_VI_PY           VL_FORMAT("[", ", ", "]", VL_FMT_I)
-
-#define VL_FMT_MI              VL_FORMAT("", "\n", "\n", VL_FMT_VI)
-#define VL_FMT_MI_INLINE       VL_FORMAT("[", " ", "]", VL_FMT_VI)
-#define VL_FMT_MI_C            VL_FORMAT("{\n", ",\n", "\n}\n", "  " VL_FMT_VI_C)
-#define VL_FMT_MI_C_INLINE     VL_FORMAT("{ ", ", ", " }", VL_FMT_VI_C)
-#define VL_FMT_MI_PY           VL_FORMAT("[", ",\n ", "]\n", VL_FMT_VI_PY)
-#define VL_FMT_MI_PY_INLINE    VL_FORMAT("[", ", ", "]", VL_FMT_VI_PY)
-
-#define VL_FMT_LI              VL_FORMAT("", ".\n", "\n", VL_FMT_MI)
-#define VL_FMT_LI_INLINE       VL_FORMAT("[", " ", "]", VL_FMT_MI_INLINE)
-#define VL_FMT_LI_C            VL_FORMAT("{\n", ",\n", "\n}\n", VL_FORMAT("  {\n", ",\n", "\n  }", "    " VL_FMT_VI_C))
-#define VL_FMT_LI_C_INLINE     VL_FORMAT("{ ", ", ", " }", VL_FMT_MI_C_INLINE)
-#define VL_FMT_LI_PY           VL_FORMAT("[", ",\n ", "]\n", VL_FORMAT("[", ",\n  ", "]", VL_FMT_VI_PY))
-#define VL_FMT_LI_PY_INLINE    VL_FORMAT("[", ", ", "]", VL_FMT_MI_PY_INLINE)
-
-#endif
-
-inline int vl_snprintf(char* str, size_t sz, const char* fmt, int n, const float* elts, int w, int p)
+Mat4f HCAbout4f(const Mat3f& sr, const Vec3f& t)
 {
-    char* lstr = str; size_t lsz = sz;
-    return vl_snprintf_adv(lstr, lsz, fmt, n, elts, w, p);
+    Vec3f tt = t - sr * t;
+    return HCRotTrans4f(sr, tt);
 }
 
-inline int vl_snprintf(char* str, size_t sz, const char* fmt, int r, int c, const float* elts, int w, int p)
+Mat4f HRAbout4f(const Mat3f& sr, const Vec3f& t)
 {
-    char* lstr = str; size_t lsz = sz;
-    return vl_snprintf_adv(lstr, lsz, fmt, r, c, elts, w, p);
+    Vec3f tt(-t);
+    tt *= sr;
+    tt += t;
+    return HRRotTrans4f(sr, tt);
 }
 
-inline int vl_snprintf(char* str, size_t sz, const char* fmt, int s, int r, int c, const float* elts, int w, int p)
+Mat4f HCPersp4f(float fovH, float fovV, float near, float far)
 {
-    char* lstr = str; size_t lsz = sz;
-    return vl_snprintf_adv(lstr, lsz, fmt, s, r, c, elts, w, p);
+    float sv = float(1) / std::tan(fovV * (VL_CS(pi) / 360));
+    float sh = float(1) / std::tan(fovH * (VL_CS(pi) / 360));
+
+    float d1 = (far + near)     / (near - far);
+    float d2 = (2 * far * near) / (near - far);
+
+    Mat4f m({ sh, sv, d1, 0 });
+
+    m.w.z = -1;
+    m.z.w = d2;
+
+    return m;
 }
 
-inline int sn_adv(char*& str, size_t& size, int chars)
+Mat4f HRPersp4f(float fovH, float fovV, float near, float far)
 {
-    size_t write = (size_t(chars) > size) ? size : chars;
-    str += write;
-    size -= write;
-    return chars;
+    float sv = float(1) / std::tan(fovV * (VL_CS(pi) / 360));
+    float sh = float(1) / std::tan(fovH * (VL_CS(pi) / 360));
+
+    float d1 = (far + near)     / (near - far);
+    float d2 = (2 * far * near) / (near - far);
+
+    Mat4f m({ sh, sv, d1, 0 });
+
+    m.z.w = -1;
+    m.w.z = d2;
+
+    return m;
 }
 
-#if VL_CXX_11
-
-template<class... Args> inline int snprintf_adv(char*& str, size_t& size, const char* fmt, Args... args)
+Mat3f InvHCRigid(const Mat3f& M)
 {
-    int chars = snprintf(str, size, fmt, args...);
-    size_t write = (size_t(chars) > size) ? size : chars;
-    str += write;
-    size -= write;
-    return chars;
+    Mat2f L = M.AsMat2();
+    Mat2f L_inv = trans(L);
+
+    L_inv.x /= sqrlen(L_inv.x);
+    L_inv.y /= sqrlen(L_inv.y);
+
+    Vec2f t_inv = L_inv * -Vec2f(M.x.z, M.y.z);
+
+    return HCRotTrans3f(L_inv, t_inv);
 }
 
-template<class... Args> inline int snprintf_append(char* str, size_t size, const char* fmt, Args... args)
+Mat3f InvHRRigid(const Mat3f& M)
 {
-    while (*str && size)
-    {
-        str++;
-        size--;
-    }
-    return snprintf(str, size, fmt, args...);
+    Mat2f L = M.AsMat2();
+    L.x /= sqrlen(L.x);
+    L.y /= sqrlen(L.y);
+
+    Mat2f L_inv = trans(L);
+    Vec2f t_inv = -M.z.xy * L_inv;
+
+    return HRRotTrans3f(L_inv, t_inv);
 }
 
-template<class S, class... Args> S& ssprintf(S& str, const char* fmt, Args... args)
+Mat4f InvHCRigid(const Mat4f& M)
 {
-    size_t size = str.capacity();
-    str.resize(size);
-    int chars = snprintf(str.data(), size + 1, fmt, args...);
-    str.resize(chars);
-    if (chars >= size)
-        snprintf(str.data(), chars + 1, fmt, args...);
-    return str;
+    Mat3f L = M.AsMat3();
+    Mat3f L_inv = trans(L);
+
+    L_inv.x /= sqrlen(L_inv.x);
+    L_inv.y /= sqrlen(L_inv.y);
+    L_inv.z /= sqrlen(L_inv.z);
+
+    Vec3f t_inv = L_inv * -Vec3f(M.x.w, M.y.w, M.z.w);
+
+    return HCRotTrans4f(L_inv, t_inv);
 }
 
-template<class S, class... Args> S& ssprintf_adv(S& str, size_t& cursor, const char* fmt, Args... args)
+Mat4f InvHRRigid(const Mat4f& M)
 {
-    size_t size = str.capacity();
-    VL_ASSERT(cursor <= size);
+    Mat3f L = M.AsMat3();
+    L.x /= sqrlen(L.x);
+    L.y /= sqrlen(L.y);
+    L.z /= sqrlen(L.z);
 
-    str.resize(size);
-    int chars = snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
-    str.resize(cursor + chars);
-    if (cursor + chars >= size)
-        snprintf(str.data() + cursor, chars + 1, fmt, args...);
-    cursor += chars;
-    return str;
+    Mat3f L_inv = trans(L);
+    Vec3f t_inv = -M.w.xyz * L_inv;
+
+    return HRRotTrans4f(L_inv, t_inv);
 }
 
-template<class S, class... Args> S& ssprintf_append(S& str, const char* fmt, Args... args)
+Mat3f InvHCAffine(const Mat3f& M)
 {
-    size_t cursor = str.size();
-    return ssprintf_adv(str, cursor, fmt, args...);
+    Mat2f L_inv = inv(M.AsMat2());
+    Vec2f t_inv = L_inv * -Vec2f(M.x.z, M.y.z);
+
+    return HCRotTrans3f(L_inv, t_inv);
 }
 
-template<class S, class... Args> S& vl_ssprintf(S& str, const char* fmt, Args... args)
+Mat3f InvHRAffine(const Mat3f& M)
 {
-    size_t size = str.capacity();
-    str.resize(size);
-    int chars = vl_snprintf(str.data(), size + 1, fmt, args...);
-    str.resize(chars);
-    if (chars >= size)
-        vl_snprintf(str.data(), chars + 1, fmt, args...);
-    return str;
+    Mat2f L_inv = inv(M.AsMat2());
+    Vec2f t_inv = -M.z.xy * L_inv;
+
+    return HRRotTrans3f(L_inv, t_inv);
 }
 
-template<class S, class... Args> inline S& vl_ssprintf_adv(S& str, size_t& cursor, const char* fmt, Args... args)
+Mat4f InvHCAffine(const Mat4f& M)
 {
-    size_t size = str.capacity();
-    VL_ASSERT(cursor <= size);
+    Mat3f L_inv = inv(M.AsMat3());
+    Vec3f t_inv = L_inv * -Vec3f(M.x.w, M.y.w, M.z.w);
 
-    str.resize(size);
-    int chars = vl_snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
-    str.resize(cursor + chars);
-    if (cursor + chars >= size)
-        vl_snprintf(str.data() + cursor, chars + 1, fmt, args...);
-    cursor += chars;
-    return str;
+    return HCRotTrans4f(L_inv, t_inv);
 }
 
-template<class S, class... Args> S& vl_ssprintf_append(S& str, const char* fmt, Args... args)
+Mat4f InvHRAffine(const Mat4f& M)
 {
-    size_t cursor = str.size();
-    return vl_ssprintf_adv(str, cursor, fmt, args...);
+    Mat3f L_inv = inv(M.AsMat3());
+    Vec3f t_inv = -M.w.xyz * L_inv;
+
+    return HRRotTrans4f(L_inv, t_inv);
 }
 
-template<class... Args> int vl_printf(Args... args)
+Mat4f InvHPersp(const Mat4f& P)
 {
-    return vl_fprintf(stdout, args...);
+    // Inverse of a matrix where only xx, yy, zz, zw, and wz are non-zero.
+    // xx yy zw and wz must be non-zero, zz is optional.
+
+    Mat4f Pinv({ 1 / P.x.x, 1 / P.y.y, 0, -P.z.z / (P.z.w * P.w.z) });
+
+    Pinv.z.w = float(1) / P.w.z;
+    Pinv.w.z = float(1) / P.z.w;
+
+    return Pinv;
 }
-
-template<class... Args> int vl_print(Args... args)
-{
-    return vl_fprint(stdout, args...);
-}
-
-#endif
-
-#endif
+#include <string.h>
 
 #ifndef VL_NO_STDIO
 
@@ -1790,7 +1698,7 @@ int vl_fprintf(FILE* file, const char* format, int n, const float* v, int width,
     const char* s2 = s1 + l1 + 1;   // vector end
     size_t      l2 = strlen(s2);
 
-    int result = (int) fwrite(s0, l0, sizeof(char), file);
+    int result = (int) fwrite(s0, sizeof(char), l0, file);
 
     for (int i = 0; i < n - 1; i++)
     {
@@ -1799,7 +1707,7 @@ int vl_fprintf(FILE* file, const char* format, int n, const float* v, int width,
     #else
         result += fprintf(file, sf, width, precision, double(v[i]));
     #endif
-        result += (int) fwrite(s1, l1, sizeof(char), file);
+        result += (int) fwrite(s1, sizeof(char), l1, file);
     }
 
     if (n > 0)
@@ -1809,7 +1717,7 @@ int vl_fprintf(FILE* file, const char* format, int n, const float* v, int width,
         result += fprintf(file, sf, width, precision, double(v[n - 1]));
     #endif
 
-    result += (int) fwrite(s2, l2, sizeof(char), file);
+    result += (int) fwrite(s2, sizeof(char), l2, file);
     return result;
 }
 
@@ -1827,20 +1735,20 @@ int vl_fprintf(FILE* file, const char* format, int nr, int nc, const float* m, i
     const char* s2 = s1 + l1 + 1;   // matrix end
     size_t      l2 = strlen(s2);
 
-    int result = (int) fwrite(s0, l0, sizeof(char), file);
+    int result = (int) fwrite(s0, sizeof(char), l0, file);
 
     for (int i = 0; i < nr - 1; i++)
     {
         result += vl_fprintf(file, sf, nc, m, width, precision);
         m += nc;
 
-        result += (int) fwrite(s1, l1, sizeof(char), file);
+        result += (int) fwrite(s1, sizeof(char), l1, file);
     }
 
     if (nr > 0)
         result += vl_fprintf(file, sf, nc, m, width, precision);
 
-    result += (int) fwrite(s2, l2, sizeof(char), file);
+    result += (int) fwrite(s2, sizeof(char), l2, file);
     return result;
 }
 
@@ -1858,20 +1766,20 @@ int vl_fprintf(FILE* file, const char* format, int ns, int nr, int nc, const flo
     const char* s2 = s1 + l1 + 1;   // vol end
     size_t      l2 = strlen(s2);
 
-    int result = (int) fwrite(s0, l0, sizeof(char), file);
+    int result = (int) fwrite(s0, sizeof(char), l0, file);
 
     for (int i = 0; i < ns - 1; i++)
     {
         result += vl_fprintf(file, sf, nr, nc, elts, width, precision);
         elts += nr * nc;
 
-        result += (int) fwrite(s1, l1, sizeof(char), file);
+        result += (int) fwrite(s1, sizeof(char), l1, file);
     }
 
     if (ns > 0)
         result += vl_fprintf(file, sf, nr, nc, elts, width, precision);
 
-    result += (int) fwrite(s2, l2, sizeof(char), file);
+    result += (int) fwrite(s2, sizeof(char), l2, file);
     return result;
 }
 

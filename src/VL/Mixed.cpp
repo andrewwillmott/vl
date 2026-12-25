@@ -24,6 +24,18 @@ TMElt dot(TMConstRefVec a, TConstRefVec b)
 
     return sum;
 }
+
+TMElt dot(TMConstSliceVec a, TConstSliceVec b)
+{
+    VL_ASSERT_MSG(a.elts == b.elts, "(Vec::dot) Vector sizes don't match");
+
+    TMElt  sum = vl_zero;
+
+    for (int i = 0; i < a.elts; i++)
+        sum += a[i] * b[i];
+
+    return sum;
+}
 #endif
 
 
@@ -146,4 +158,41 @@ void OuterProduct(TConstRefVec a, TConstRefVec b, TRefMat r)
         for (int j = 0; j < b.elts; j++)
             r(i, j) = a.data[i] * b.data[j];
 }
+
+TVec operator * (TConstSliceMat m, TConstSliceVec v)
+{
+    VL_ASSERT_MSG(m.cols == v.elts, "(SliceMat::*v) Matrix/vector sizes don't match");
+
+    TVec result(m.rows);
+
+    for (int i = 0; i < m.rows; i++)
+        result[i] = TElt(dot(m[i], v));
+
+    return result;
+}
+
+TVec operator * (TConstSliceVec v, TConstSliceMat m)          // v * m
+{
+    VL_ASSERT_MSG(v.elts == m.rows, "(SliceMat::v*m) Vector/matrix sizes don't match");
+
+    TMVec temp(m.cols, vl_zero);    // accumulate in high precision
+
+    for (int i = 0; i < m.rows; i++)
+        temp += m[i] * v[i];
+
+    TVec result(m.cols);            // return low precision.
+
+    for (int i = 0; i < temp.elts; i++)
+        result.data[i] = TElt(temp.data[i]);
+
+    return result;
+}
+
+TSliceVec operator *= (TSliceVec v, TConstSliceMat m)              // v *= m
+{
+    v = v * m;      // Can't optimise much here...
+
+    return v;
+}
+
 #endif

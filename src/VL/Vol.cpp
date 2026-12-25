@@ -9,101 +9,11 @@
 #include "VL/Vol.hpp"
 
 
-// --- RefVol Assignment Operators --------------------------------------------
-
-const TRefVol& TRefVol::operator = (const TRefVol& v) const
-{
-    VL_ASSERT_MSG(same_size(*this, v), "(Vol::=) Volume dimensions don't match");
-
-    for (int i = 0, n = Elts(); i < n; i++)
-        data[i] = v.data[i];
-
-    return *this;
-}
-
-const TRefVol& TRefVol::operator = (TConstRefVol v) const
-{
-    VL_ASSERT_MSG(same_size(*this, v), "(Vol::=) Volume dimensions don't match");
-
-    for (int i = 0, n = Elts(); i < n; i++)
-        data[i] = v.data[i];
-
-    return *this;
-}
-
-const TRefVol& TRefVol::operator = (TConstSliceVol v) const
-{
-    VL_ASSERT_MSG(slices == v.slices || v.slices == VL_REPEAT, "(Vol::=) Volume slices don't match");
-
-    for (int i = 0; i < slices; i++)
-        (*this)[i] = v[i];
-
-    return *this;
-}
-
-// --- RefVol In-Place Operators ----------------------------------------------
-
-const TRefVol& TRefVol::operator += (TConstRefVol v) const
-{
-    VL_ASSERT_MSG(same_size(*this, v), "(Vol::+=) Volume dimensions don't match");
-    AsVec() += v.AsVec();
-    return *this;
-}
-
-const TRefVol& TRefVol::operator -= (TConstRefVol v) const
-{
-    VL_ASSERT_MSG(same_size(*this, v), "(Vol::-=) Volume dimensions don't match");
-    AsVec() -= v.AsVec();
-    return *this;
-}
-
-const TRefVol& TRefVol::operator *= (TConstRefVol v) const
-{
-    VL_ASSERT_MSG(same_size(*this, v), "(Vol::*=) Volume dimensions don't match");
-    AsVec() *= v.AsVec();
-    return *this;
-}
-
-const TRefVol& TRefVol::operator /= (TConstRefVol v) const
-{
-    VL_ASSERT_MSG(same_size(*this, v), "(Vol::/=) Volume dimensions don't match");
-    AsVec() /= v.AsVec();
-    return *this;
-}
-
-const TRefVol& TRefVol::operator *= (TElt s) const
-{
-    AsVec() *= s;
-    return *this;
-}
-
-const TRefVol& TRefVol::operator /= (TElt s) const
-{
-    AsVec() /= s;
-    return *this;
-}
-
-// --- RefVol Volume initialisers ---------------------------------------------
-
-void TRefVol::MakeZero() const
-{
-    for (int i = 0, n = Elts(); i < n; i++)
-        data[i] = vl_zero;
-}
-
-void TRefVol::MakeBlock(TElt k) const
-{
-    for (int i = 0, n = Elts(); i < n; i++)
-        data[i] = k;
-}
-
-
 // --- Vol Constructors & Destructors -----------------------------------------
-
 
 TVol::TVol(const TVol& v) : TRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.slices * v.rows * v.cols])
 {
-    VL_ASSERT_MSG(v.data != 0, "(Vol) Out of memory");
+    VL_ASSERT_MSG(data != 0, "(Vol) Out of memory");
 
     for (int i = 0, n = Elts(); i < n; i++)
         data[i] = v.data[i];
@@ -112,6 +22,9 @@ TVol::TVol(const TVol& v) : TRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.slic
 TVol::TVol(TVol&& v) : TRefVol(v)
 {
     v.data = 0;
+    v.slices = 0;
+    v.rows = 0;
+    v.cols = 0;
 }
 
 TVol::TVol(std::initializer_list<TMat> l) : TRefVol(int(l.size()), 0, 0, nullptr)
@@ -124,7 +37,7 @@ TVol::TVol(std::initializer_list<TMat> l) : TRefVol(int(l.size()), 0, 0, nullptr
             cols = m.Cols();
     }
 
-    data = new TElt[slices * rows * cols];
+    data = VL_NEW TElt[slices * rows * cols];
 
     std::initializer_list<TMat>::const_iterator it = l.begin();
 
@@ -142,7 +55,7 @@ TVol::TVol(std::initializer_list<TMat> l) : TRefVol(int(l.size()), 0, 0, nullptr
 
 TVol::TVol(TConstRefVol v) : TRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.slices * v.rows * v.cols])
 {
-    VL_ASSERT_MSG(v.data != 0, "(Vol) Out of memory");
+    VL_ASSERT_MSG(data != 0, "(Vol) Out of memory");
 
     for (int i = 0, n = Elts(); i < n; i++)
         data[i] = v.data[i];
@@ -150,14 +63,13 @@ TVol::TVol(TConstRefVol v) : TRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.sli
 
 TVol::TVol(TConstSliceVol v) : TRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.slices * v.rows * v.cols])
 {
-    VL_ASSERT_MSG(v.data != 0, "(Vol) Out of memory");
+    VL_ASSERT_MSG(data != 0, "(Vol) Out of memory");
 
     for (int i = 0; i < slices; i++)
         (*this)[i] = v[i];
 }
 
 // --- Vol Assignment Operators -----------------------------------------------
-
 
 TVol& TVol::operator = (const TVol& v)
 {
@@ -178,7 +90,10 @@ TVol& TVol::operator = (TVol&& v)
         cols   = v.cols;
         rows   = v.rows;
         slices = v.slices;
-        v.data = 0;
+        v.data   = 0;
+        v.slices = 0;
+        v.rows   = 0;
+        v.cols   = 0;
     }
 
     return *this;
@@ -189,22 +104,22 @@ TVol& TVol::operator = (TVol&& v)
 
 void TVol::SetSize(int s, int r, int c)
 {
-    VL_ASSERT_MSG(s > 0 && r > 0 && c > 0, "(Vol::SetSize) Illegal volume size.");
+    VL_ASSERT_MSG(s > 0 && r > 0 && c > 0, "(Vol::SetSize) Illegal size.");
 
     int oldElts = Elts();
-    int elts = s * r * c;
+    int newElts = s * r * c;
 
     cols   = c;
     rows   = r;
     slices = s;
 
     // Don't reallocate if we already have enough storage
-    if (elts <= oldElts)
+    if (newElts <= oldElts)
         return;
 
     // Otherwise, delete old storage and reallocate
     VL_DELETE[] data;
-    data = VL_NEW TElt[elts];
+    data = VL_NEW TElt[newElts];
 }
 
 
@@ -212,7 +127,7 @@ void TVol::SetSize(int s, int r, int c)
 
 TConstVol::TConstVol(const TConstVol& v) : TConstRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.slices * v.rows * v.cols])
 {
-    VL_ASSERT_MSG(v.data != 0, "(ConstVol) Out of memory");
+    VL_ASSERT_MSG(data != 0, "(ConstVol) Out of memory");
 
     TRefVol& self = (TRefVol&) *this;
 
@@ -237,23 +152,25 @@ TConstVol::TConstVol(std::initializer_list<TConstMat> l) : TConstRefVol(int(l.si
             cols = m.Cols();
     }
 
-    self.data = new TElt[slices * rows * cols];
+    self.data = VL_NEW TElt[slices * rows * cols];
 
     std::initializer_list<TConstMat>::const_iterator it = l.begin();
 
     for (int i = 0; i < slices; i++, ++it)
     {
-        first(self[i], it->Rows(), it->Cols()) = *it;
+        TSliceMat slice = self[i];
+
+        first(slice, it->Rows(), it->Cols()) = *it;
 
         // Zero out to the right and below if necessary
-        sub  (self[i], 0, it->Cols(), it->Rows(), cols - it->Cols()) = vl_0;
-        last (self[i], rows - it->Rows(), cols) = vl_0;
+        sub  (slice, 0, it->Cols(), it->Rows(), cols - it->Cols()) = vl_0;
+        last (slice, rows - it->Rows(), cols) = vl_0;
     }
 }
 
 TConstVol::TConstVol(TConstRefVol v) : TConstRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.slices * v.rows * v.cols])
 {
-    VL_ASSERT_MSG(v.data != 0, "(ConstVol) Out of memory");
+    VL_ASSERT_MSG(data != 0, "(ConstVol) Out of memory");
 
     TRefVol& self = (TRefVol&) *this;
 
@@ -263,7 +180,7 @@ TConstVol::TConstVol(TConstRefVol v) : TConstRefVol(v.slices, v.rows, v.cols, VL
 
 TConstVol::TConstVol(TConstSliceVol v) : TConstRefVol(v.slices, v.rows, v.cols, VL_NEW TElt[v.slices * v.rows * v.cols])
 {
-    VL_ASSERT_MSG(v.data != 0, "(Vol) Out of memory");
+    VL_ASSERT_MSG(data != 0, "(ConstVol) Out of memory");
 
     TRefVol& self = (TRefVol&) *this;
 
@@ -271,34 +188,62 @@ TConstVol::TConstVol(TConstSliceVol v) : TConstRefVol(v.slices, v.rows, v.cols, 
         self[i] = v[i];
 }
 
-// --- Vol Arithmetic Operators -----------------------------------------------
+// --- RefVol Arithmetic Operators --------------------------------------------
 
 TVol operator + (TConstRefVol a, TConstRefVol b)
 {
-    TVol r(a.slices, a.rows, a.cols);
-    Add(a, b, r);
-    return r;
+    TVol result(a.slices, a.rows, a.cols);
+    Add(a, b, result);
+    return result;
 }
 
 TVol operator - (TConstRefVol a, TConstRefVol b)
 {
-    TVol r(a.slices, a.rows, a.cols);
-    Subtract(a, b, r);
-    return r;
+    TVol result(a.slices, a.rows, a.cols);
+    Subtract(a, b, result);
+    return result;
 }
 
 TVol operator * (TConstRefVol a, TConstRefVol b)
 {
-    TVol r(a.slices, a.rows, a.cols);
-    Multiply(a, b, r);
-    return r;
+    TVol result(a.slices, a.rows, a.cols);
+    Multiply(a, b, result);
+    return result;
 }
 
 TVol operator / (TConstRefVol a, TConstRefVol b)
 {
-    TVol r(a.slices, a.rows, a.cols);
-    Divide(a, b, r);
-    return r;
+    TVol result(a.slices, a.rows, a.cols);
+    Divide(a, b, result);
+    return result;
+}
+
+TVol operator - (TConstRefVol v)
+{
+    TVol result(v.slices, v.rows, v.cols);
+    Negate(v, result);
+    return result;
+}
+
+TVol operator * (TConstRefVol v, TElt s)
+{
+    TVol result(v.slices, v.rows, v.cols);
+    Multiply(v, s, result);
+    return result;
+}
+
+TVol operator * (TElt s, TConstRefVol v)
+{
+    TVol result(v.slices, v.rows, v.cols);
+    Multiply(v, s, result);
+    return result;
+}
+
+TVol operator / (TConstRefVol v, TElt s)
+{
+    TVol result(v.slices, v.rows, v.cols);
+    Divide(v, s, result);
+    return result;
 }
 
 TVol abs(TConstRefVol v)
@@ -329,94 +274,88 @@ TVol oprod(TConstRefVec a, TConstRefVec b, TConstRefVec c)
     return result;
 }
 
+// --- SliceVol Arithmetic Operators ------------------------------------------
 
-// --- Vol Functions ----------------------------------------------------------
-
-void Add(TConstRefVol a, TConstRefVol b, TRefVol r)
+TVol operator + (TConstSliceVol a, TConstSliceVol b)
 {
-    VL_ASSERT_MSG(same_size(a, b), "(Vol::+) Volume dimensions don't match");
-    VL_ASSERT_MSG(same_size(a, r), "(Vol::+) Volume dimensions don't match");
-    Add(a.AsVec(), b.AsVec(), r.AsVec());
+    TVol result(a.slices, a.rows, a.cols);
+    Add(a, b, result);
+    return result;
 }
 
-void Subtract(TConstRefVol a, TConstRefVol b, TRefVol r)
+TVol operator - (TConstSliceVol a, TConstSliceVol b)
 {
-    VL_ASSERT_MSG(same_size(a, b), "(Vol::-) Volume dimensions don't match");
-    VL_ASSERT_MSG(same_size(a, r), "(Vol::-) Volume dimensions don't match");
-    Subtract(a.AsVec(), b.AsVec(), r.AsVec());
+    TVol result(a.slices, a.rows, a.cols);
+    Subtract(a, b, result);
+    return result;
 }
 
-void Multiply(TConstRefVol a, TConstRefVol b, TRefVol r)
+TVol operator * (TConstSliceVol a, TConstSliceVol b)
 {
-    VL_ASSERT_MSG(same_size(a, b), "(Vol::*) Volume dimensions don't match");
-    VL_ASSERT_MSG(same_size(a, r), "(Vol::*) Volume dimensions don't match");
-    Multiply(a.AsVec(), b.AsVec(), r.AsVec());
+    TVol result(a.slices, a.rows, a.cols);
+    Multiply(a, b, result);
+    return result;
 }
 
-void Divide(TConstRefVol a, TConstRefVol b, TRefVol r)
+TVol operator / (TConstSliceVol a, TConstSliceVol b)
 {
-    VL_ASSERT_MSG(same_size(a, b), "(Vol::/) Volume dimensions don't match");
-    VL_ASSERT_MSG(same_size(a, r), "(Vol::/) Volume dimensions don't match");
-    Divide(a.AsVec(), b.AsVec(), r.AsVec());
+    TVol result(a.slices, a.rows, a.cols);
+    Divide(a, b, result);
+    return result;
 }
 
-void Negate(TConstRefVol v, TRefVol r)
+TVol operator - (TConstSliceVol v)
 {
-    VL_ASSERT_MSG(same_size(v, r), "(Vol::-) Volume dimensions don't match");
-    Negate(v.AsVec(), r.AsVec());
+    TVol result(v.slices, v.rows, v.cols);
+    Negate(v, result);
+    return result;
 }
 
-void Multiply(TConstRefVol v, TElt s, TRefVol r)
+TVol operator * (TConstSliceVol v, TElt s)
 {
-    VL_ASSERT_MSG(same_size(v, r), "(Vol::*s) Volume dimensions don't match");
-    Multiply(v.AsVec(), s, r.AsVec());
+    TVol result(v.slices, v.rows, v.cols);
+    Multiply(v, s, result);
+    return result;
 }
 
-void MultiplyAccum(TConstRefVol v, TElt s, TRefVol r)
+TVol operator * (TElt s, TConstSliceVol v)
 {
-    VL_ASSERT_MSG(same_size(v, r), "(Vol::*s) Volume dimensions don't match");
-    MultiplyAccum(v.AsVec(), s, r.AsVec());
+    TVol result(v.slices, v.rows, v.cols);
+    Multiply(v, s, result);
+    return result;
 }
 
-void Divide(TConstRefVol v, TElt s, TRefVol r)
+TVol operator / (TConstSliceVol v, TElt s)
 {
-    VL_ASSERT_MSG(same_size(v, r), "(Vol::/s) Volume dimensions don't match");
-    Divide(v.AsVec(), s, r.AsVec());
+    TVol result(v.slices, v.rows, v.cols);
+    Divide(v, s, result);
+    return result;
 }
 
-void Absolute(TConstRefVol v, TRefVol r)
+TVol abs(TConstSliceVol v)
 {
-    VL_ASSERT_MSG(same_size(v, r), "(Vol::abs) Volume dimensions don't match");
-    Absolute(v.AsVec(), r.AsVec());
+    TVol result(v.slices, v.rows, v.cols);
+    Absolute(v, result);
+    return result;
 }
 
-void Clamp(TRefVol v, TElt fuzz)
+TVol clamped(TConstSliceVol v, TElt fuzz)
 {
-    Clamp(v.AsVec(), fuzz);
+    TVol result(v);
+    Clamp(result, fuzz);
+    return result;
 }
 
-TElt InnerProduct(TConstRefVol a, TConstRefVol b)
+TVol hprod(TConstSliceVol a, TConstSliceVol b)
 {
-    VL_ASSERT_MSG(same_size(a, b), "(InnerProduct) Volume dimensions don't match");
-    return dot(a.AsVec(), b.AsVec());
+    TVol result(a.slices, a.rows, a.cols);
+    HadamardProduct(a, b, result);
+    return result;
 }
 
-void OuterProduct(TConstRefVec a, TConstRefVec b, TConstRefVec c, TRefVol r)
+TVol oprod(TConstSliceVec a, TConstSliceVec b, TConstSliceVec c)
 {
-    VL_ASSERT_MSG(a.elts == r.slices, "(Vol::oprod) Volume dimensions don't match");
-    VL_ASSERT_MSG(b.elts == r.rows  , "(Vol::oprod) Volume dimensions don't match");
-    VL_ASSERT_MSG(c.elts == r.cols  , "(Vol::oprod) Volume dimensions don't match");
-
-    for (int i = 0; i < a.elts; i++)
-    for (int j = 0; j < b.elts; j++)
-    for (int k = 0; k < c.elts; k++)
-        r(i, j, k) = a.data[i] * b.data[j] * c.data[k];
+    TVol result(a.elts, b.elts, c.elts);
+    OuterProduct(a, b, c, result);
+    return result;
 }
-
-void HadamardProduct(TConstRefVol a, TConstRefVol b, TRefVol r)
-{
-    VL_ASSERT_MSG(same_size(a, b), "(Vol::-) Volume dimensions don't match");
-    VL_ASSERT_MSG(same_size(a, r), "(Vol::-) Volume dimensions don't match");
-    Multiply(a.AsVec(), b.AsVec(), r.AsVec());
-}
-

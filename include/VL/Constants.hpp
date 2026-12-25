@@ -13,7 +13,7 @@
 
 enum    VLDiag       { vl_I = 1, vl_minus_I = -1, vl_nI = -1 };
 enum    VLBlock      { vl_zero = 0, vl_one = 1, vl_minus_one = -1, vl_0 = 0, vl_1 = 1, vl_n1 = -1 };
-enum    VLAxis       { vl_x, vl_y, vl_z, vl_w };
+enum    VLAxis       { vl_x, vl_y, vl_z, vl_w                        , vl_px = 0, vl_py, vl_pz, vl_pw };
 enum    VLMinusAxis  { vl_minus_x, vl_minus_y, vl_minus_z, vl_minus_w, vl_nx = 0, vl_ny, vl_nz, vl_nw };
 
 typedef VLAxis      vl_axis;        // e.g., Vecf(10, vl_axis(4)), Vec3f(vl_axis(i))
@@ -37,13 +37,7 @@ const double vl_huge = vld_huge;
 const float  vlf_eps = 1.19209290E-07F;
 const double vld_eps = 2.2204460492503131e-016;
 
-struct VLVecType { typedef void IsVec; typedef TElt Elt; };
-struct VLMatType { typedef void IsMat; typedef TElt Elt; };
-struct VLVolType { typedef void IsVol; typedef TElt Elt; };
-
-#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
-#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
-#define VL_CS(NAME) VL_PREFIX(VL_V_SUFF(vl), NAME)
+#define VL_CS(NAME) VL_PREFIX(VL_VS(vl), NAME)
 
 #endif
 

@@ -6,7 +6,7 @@ ifeq ($(origin CXX), default) # gmake defaults this to g++ instead of c++
 	CXX = c++
 endif
 CXXFLAGS ?= --std=c++11
-OPTS=-O3 -Wall
+OPTS=-O3 -Wall   # NOTE: need -O3 on gcc to get vectorisation for Add() etc.
 DBG_OPTS=-DVL_DEBUG -g
 
 PREFIX ?= /usr/local

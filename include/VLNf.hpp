@@ -7,24 +7,25 @@
  */
 
 
-#ifndef VLf_H
-#define VLf_H
+#ifndef VLNf_H
+#define VLNf_H
 
-#define VL_V_REAL float
-#define VL_V_SUFF(X) X ## f
+#define VL_V_ELT float
+#define VL_VS(X) X ## f
 
-#include "VL.hpp"
+#include "VL/Begin.hpp"
 
-#include "VLVec.hpp"
-#include "VLMat.hpp"
-#include "VLVol.hpp"
+#include "VL/Constants.hpp"
+#include "VL/Vec.hpp"
+#include "VL/Mat.hpp"
+#include "VL/Vol.hpp"
 
-#include "VLSolve.hpp"
-#include "VLFactor.hpp"
+#include "VL/Solve.hpp"
+#include "VL/Factor.hpp"
 
 #include "VL/Print.hpp"
 #include "VL/Stream.hpp"
 
-#include "VLUndef.hpp"
+#include "VL/End.hpp"
 
 #endif

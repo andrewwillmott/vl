@@ -61,7 +61,7 @@ void Test2DStuff()
     cout << "Mat2 consts:\n" << Mat2f(vl_0) << endl << Mat2f(vl_I)
          << endl << Mat2f(vl_1) << "\n\n";
 
-    M = Rot2f(1.3) * Scale2f(Vec2f(2,1));
+    M = CRot2f(1.3) * Scale2f(Vec2f(2,1));
 
     cout << "M       :\n" << M << endl;
 
@@ -128,7 +128,7 @@ void Test3DStuff()
     cout << "Mat3 consts:\n" << Mat3f(vl_0) << endl << Mat3f(vl_I)
          << endl << Mat3f(vl_1) << "\n\n";
 
-    M = Rot3f(vl_y, 1.3) * Scale3f(Vec3f(2,4,2));
+    M = CRot3f(vl_y, 1.3) * Scale3f(Vec3f(2,4,2));
 
     cout << "M       :\n" << M << endl;
 
@@ -199,7 +199,7 @@ void Test4DStuff()
          << Mat4f(vl_1) << "\n\n";
 
     M = HScale4f(Vec3f(2,3,4));
-    M *= HRot4f(vl_y, 1.256);
+    M *= HCRot4f(vl_y, 1.256);
 
     cout << "M       :\n" << M << endl;
 
@@ -233,8 +233,8 @@ void TestH2DStuff()
     Vec2f x = Vec2f(1,2);
     cout << "x is: " << x << endl;
 
-    cout << "rot(pi/2) is: " <<  Rot2f(vl_halfPi) << endl;
-    x = Rot2f(vl_halfPi) * x;
+    cout << "rot(pi/2) is: " <<  CRot2f(vl_halfPi) << endl;
+    x = CRot2f(vl_halfPi) * x;
     cout << "x after rot(pi/2) is: " << x << endl;
     x = Scale2f(Vec2f(0.3, 0.2)) * x;
     cout << "x after scale(0.3, 0.2) is: " << x << endl;
@@ -246,8 +246,8 @@ void TestH2DStuff()
 
     x = proj
         (
-              HRot3f(1.3)
-            * HTrans3f(Vec2f(1,1))
+              HCRot3f(1.3)
+            * HCTrans3f(Vec2f(1,1))
             * HScale3f(Vec2f(1,2))
             * Vec3f(x, 1)
         );
@@ -265,11 +265,11 @@ void TestH3DStuff()
 
 #define VL_FMT_MFC VL_FORMAT("[", "\n ", "]\n", VL_FMT_VF)
 
-    vl_fprintf(stdout, "rot(pi/2, vl_x) is: " VL_FMT_MFC "\n", Rot3f(vl_x, vl_halfPi), 1, 0);
+    vl_fprintf(stdout, "rot(pi/2, vl_x) is: " VL_FMT_MFC "\n", CRot3f(vl_x, vl_halfPi), 1, 0);
 
 //    cout << "rot(pi/2, vl_x) is: " <<  Rot3f(vl_x, vl_halfPi) << endl;
 
-    x = x * Rot3f(vl_x, vl_halfPi);
+    x = x * CRot3f(vl_x, vl_halfPi);
     cout << "x after rot(pi/2, vl_x) is: " << x << endl;
     x = x * Scale3f(Vec3f(0.3, 0.2, 0.3));
     cout << "x after scale(0.3, 0.2, 0.3) is: " << x << endl;
@@ -279,7 +279,7 @@ void TestH3DStuff()
     x = proj(y);
     cout << "proj(y) is: " << x << endl;
 
-    x = proj(HRot4f(vl_x, 1.3) * HTrans4f(vl_1) * HScale4f(Vec3f(1,2,1)) * y);
+    x = proj(HCRot4f(vl_x, 1.3) * HCTrans4f(vl_1) * HScale4f(Vec3f(1,2,1)) * y);
     cout << "HRot4(vl_x, 1.3) * HTrans4(vl_1) "
         "* HScale4(Vec3(1,2,1)) * y = " << x << endl;
 }

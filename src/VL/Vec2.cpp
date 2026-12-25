@@ -8,4 +8,3 @@
 
 
 #include "VL/Vec2.hpp"
-

@@ -113,6 +113,13 @@ istream& operator >> (istream& s, TVec& v)
 
     s >> array;                              // Read input into variable-sized array
 
+    if (array.empty())
+    {
+        v.MakeNull();
+        return s;
+    }
+
+    v.SetSize((int) array.size());
     v = TRefVec((int) array.size(), array.data());  // Copy input into vector
 
     return s;

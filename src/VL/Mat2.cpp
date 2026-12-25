@@ -8,7 +8,6 @@
 
 #include "VL/Mat2.hpp"
 
-
 bool TMat2::operator == (const TMat2& m) const
 {
     return x == m.x && y == m.y;
@@ -17,6 +16,26 @@ bool TMat2::operator == (const TMat2& m) const
 bool TMat2::operator != (const TMat2& m) const
 {
     return x != m.x || y != m.y;
+}
+
+bool TMat2::operator < (const TMat2& a) const
+{
+    return x < a.x && y < a.y;
+}
+
+bool TMat2::operator > (const TMat2& a) const
+{
+    return x > a.x && y > a.y;
+}
+
+bool TMat2::operator <= (const TMat2& a) const
+{
+    return x <= a.x && y <= a.y;
+}
+
+bool TMat2::operator >= (const TMat2& a) const
+{
+    return x >= a.x && y >= a.y;
 }
 
 

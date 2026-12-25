@@ -12,29 +12,34 @@
 
 #include "VecSlice.hpp"
 
-class TMat;
 class TConstRefMat;
 class TRefMat;
 
 
 // --- SliceMat Classes -------------------------------------------------------
 
-class TConstSliceMat : public VLMatType
+class TConstSliceMat
+// Slice of a constant matrix -- strided access
 {
 public:
-    typedef TConstSliceVec Vec;
+    VL_MATN_TYPE(TConstSliceVec);
 
     // Constructors
     TConstSliceMat();
     TConstSliceMat(int r, int c, int rspan, int cspan, const TElt data[]);
 
-    // Accessor functions
+    // Accessor methods
     int            Rows() const;
     int            Cols() const;
-    int            Elts() const;
+    int            Elts() const;                     // Total element count = rows x cols
 
-    TConstSliceVec operator [] (int i) const;
-    const TElt&    operator () (int i, int j) const;
+    TConstSliceVec operator [] (int i) const;        // Indexing by row
+    const TElt&    operator () (int i, int j) const; // Indexing by element
+
+    bool           IsNull() const;                   // True if we've not been initialised
+
+    // Updating
+    void           ReferTo(TConstSliceMat m);        // Replace current reference with 'm'
 
     // Data
     const TElt*    data;
@@ -44,13 +49,15 @@ public:
     int            rspan;
 
     // Prevent assignment
-    void operator = (TConstSliceMat m) = delete;
+    void operator = (TConstSliceMat) = delete;
 };
 
-class TSliceMat : public VLMatType
+
+class TSliceMat
+// Slice (strided reference) of a writable matrix
 {
 public:
-    typedef TSliceVec Vec;
+    VL_MATN_TYPE(TSliceVec);
 
     // Constructors
     TSliceMat();
@@ -58,28 +65,33 @@ public:
 
     operator TConstSliceMat() const;
 
-    // Accessor functions
+    // Accessor methods
     int               Rows() const;
     int               Cols() const;
-    int               Elts() const;
+    int               Elts() const;                     // Total element count = rows x cols
 
-    TSliceVec         operator [] (int i) const;
-    TElt&             operator () (int i, int j) const;
+    TSliceVec         operator [] (int i) const;        // Indexing by row
+    TElt&             operator () (int i, int j) const; // Indexing by element
+
+    bool              IsNull() const;                   // True if we've not been initialised
 
     // Assignment operators
-    const TSliceMat&  operator = (const TSliceMat& m) const; // Necessary to avoid default shallow copy behaviour
-    const TSliceMat&  operator = (TConstSliceMat m) const;   // Assignment of a matrix slice
-    const TSliceMat&  operator = (TRefMat m) const;          // Assignment of a matrix ref
-    const TSliceMat&  operator = (TConstRefMat m) const;     // Assignment of a matrix ref
+    const TSliceMat&  operator =  (const TSliceMat& m) const; // Necessary to avoid default shallow copy behaviour
+    const TSliceMat&  operator =  (TConstSliceMat m) const;   // Assignment of a matrix slice
+
+    const TSliceMat&  operator =  (TRefMat m) const;          // Assignment of a matrix ref
+    const TSliceMat&  operator =  (TConstRefMat m) const;     // Assignment of a matrix ref
 
 #ifdef VL_MAT2_H
-    const TSliceMat&  operator = (const TMat2& m) const;
-    const TSliceMat&  operator = (const TMat3& m) const;
-    const TSliceMat&  operator = (const TMat4& m) const;
+    const TSliceMat&  operator =  (const TMat2& m) const;
+    const TSliceMat&  operator =  (const TMat3& m) const;
+    const TSliceMat&  operator =  (const TMat4& m) const;
 #endif
 
-    const TSliceMat&  operator = (VLDiag  k) const;          // Set to k * I...
-    const TSliceMat&  operator = (VLBlock k) const;          // Set to a block matrix...
+    const TSliceMat&  operator =  (VLDiag  k) const;          // Set to k * I...
+    const TSliceMat&  operator =  (VLBlock k) const;          // Set to a block matrix (vl_0, vl_1 ...)
+
+    template<class T, VL_M_DIM> const TSliceMat& operator = (const T& m) const;
 
     // In-Place Operators
     const TSliceMat&  operator += (TConstSliceMat m) const;
@@ -92,8 +104,12 @@ public:
     // Matrix initialisers
     void              MakeZero() const;
     void              MakeIdentity() const;
-    void              MakeDiag (TElt k) const;
-    void              MakeBlock(TElt k) const;
+    void              MakeDiag (TConstSliceVec d) const;
+    void              MakeDiag (TElt k = vl_one) const;
+    void              MakeBlock(TElt k = vl_one) const;
+
+    // Updating
+    void              ReferTo(TSliceMat m);  // Replace current reference with 'm'
 
     // Data
     TElt*             data;
@@ -106,52 +122,40 @@ public:
 
 // --- SliceMat Comparison Operators ------------------------------------------
 
-bool    operator == (TConstSliceMat a, TConstSliceMat b);
-bool    operator != (TConstSliceMat a, TConstSliceMat b);
+bool    operator == (TConstSliceMat a, TConstSliceMat b); // All a_ij == b_ij?
+bool    operator != (TConstSliceMat a, TConstSliceMat b); // Any a_ij != b_ij?
+bool    operator <  (TConstSliceMat a, TConstSliceMat b); // All a_ij <  b_ij?
+bool    operator >  (TConstSliceMat a, TConstSliceMat b); // All a_ij >  b_ij?
+bool    operator <= (TConstSliceMat a, TConstSliceMat b); // All a_ij <= b_ij?
+bool    operator >= (TConstSliceMat a, TConstSliceMat b); // All a_ij >= b_ij?
 
-bool    same_size(TConstRefMat a, TConstRefMat b);
-bool    is_square(TConstRefMat m);
+bool    is_square(TConstSliceMat m);                      // True if matrix is square
+bool    same_size(TConstSliceMat a, TConstSliceMat b);    // True if matrices have same size
+bool    can_alias(TConstSliceMat a, TConstSliceMat b);    // True if matrices can reference the same memory. 'better' = slower check that can detect interleaving in some cases
 
+bool    compatible (TConstSliceMat a, TConstSliceMat b);  // True if matrices have the same size, allowing for one VL_REPEAT in each axis
+int     repeat_rows(TConstSliceMat a, TConstSliceMat b);  // Row count of whichever of a or b does not have VL_REPEAT rows
 
 // --- SliceMat Arithmetic Operators ------------------------------------------
 
-TMat    operator + (TConstSliceMat m, TConstSliceMat n);
-TMat    operator - (TConstSliceMat m, TConstSliceMat n);
-TMat    operator * (TConstSliceMat m, TConstSliceMat n);
-TMat    operator / (TConstSliceMat m, TConstSliceMat n);
+TConstSliceMat operator + (TConstSliceMat m);
 
-TConstSliceMat
-        operator + (TConstSliceMat m);
-TMat    operator - (TConstSliceMat m);
+TSliceVec operator *= (TSliceVec v, TConstSliceMat m);
 
-TMat    operator * (TConstSliceMat m, TElt s);
-TMat    operator * (TElt s, TConstSliceMat m);
-TMat    operator / (TConstSliceMat m, TElt s);
-
-TVec    operator * (TConstSliceMat m, TConstSliceVec v);
-TVec    operator * (TConstSliceVec v, TConstSliceMat m);
-
-TElt    trace  (TConstSliceMat m);                        // Trace: sum(diag(M))
-TElt    sum    (TConstSliceMat m);                        // ∑ m_i_j
-TElt    sumsqr (TConstSliceMat m);                        // Sum of elements squared
+TElt    trace  (TConstSliceMat m);                         // Trace: sum(diag(M))
+TElt    sum    (TConstSliceMat m);                         // ∑ m_i_j
+TElt    sumsqr (TConstSliceMat m);                         // Sum of elements squared
 
 #ifndef VL_NO_REAL
-TElt    frob   (TConstSliceMat m);                        // Frobenius norm: sqrt(sumsqr(m))
-TMat    inv    (TConstSliceMat m, TElt* determinant = 0, TElt eps = TElt(1e-20));
+TElt    frob   (TConstSliceMat m);                         // Frobenius norm: sqrt(sumsqr(m))
 #endif
 
-TMat    trans  (TConstSliceMat m);                        // Transpose: M_t
-TMat    abs    (TConstSliceMat m);                        // | m_i_j |
-TMat    clamped(TConstSliceMat m, TElt eps = TElt(1e-7)); // Clamp each entry |e| < eps to 0.
-TMat    hprod  (TConstSliceMat m, TConstSliceMat n);      // Hadamard product: component-wise multiply of m and n
-TMat    oprod  (TConstSliceVec a, TConstSliceVec b);      // Outer product: a_t b
-
 // Arbitrary per-element function application. E.g., sin(m) = transformed(m, std::sin)
-TMat    transformed(TConstSliceMat m, TElt op(TElt));        // Returns 'm with 'op' applied to each element
 void    transform  (     TSliceMat m, TElt op(TElt));        // Applies 'op' to each element of m
-TElt    reduced    (TConstSliceMat m, TElt op(TElt, TElt));  // Returns op(a, b) applied in turn to each element of m
+TElt    reduced    (TConstSliceMat m, TElt op(TElt, TElt));  // Returns op applied cumulatively to each element of m: op(m00, op(m01, op(m02, ...)
+TElt    reduced    (TConstSliceMat m, TElt op(TElt, TElt), TElt pre(TElt));  // As above, but pre() is applied to each element first.
 
-// --- SliceMat functions -----------------------------------------------------
+// --- Sub-matrix functions ---------------------------------------------------
 
 TConstSliceMat  sub      (TConstSliceMat m, int i, int j, int rows, int cols);  // returns sub matrix
 TConstSliceMat  first    (TConstSliceMat m, int rows, int cols);    // returns first (upper-left) rows/cols of matrix
@@ -160,6 +164,8 @@ TConstSliceMat  last     (TConstSliceMat m, int rows, int cols);    // returns l
 TConstSliceVec  row      (TConstSliceMat m, int i);                 // row 'i'
 TConstSliceVec  col      (TConstSliceMat m, int i);                 // col 'j'
 TConstSliceVec  diag     (TConstSliceMat m, int i = 0);             //  -i = diag. starting on row i, +i = diag. starting on col i
+TConstSliceMat  rev_rows (TConstSliceMat m);                        // reverse each row: flips matrix left/right
+TConstSliceMat  rev_cols (TConstSliceMat m);                        // reverse each col: flips matrix up/down
 TConstSliceMat  transpose(TConstSliceMat m);                        // transpose of 'm'
 
 TConstSliceMat  repeat   (const TElt& elt,  int rows, int cols);    // return elt repeated for the given rows/cols count
@@ -172,13 +178,46 @@ TSliceMat       last     (TSliceMat      m, int rows, int cols);    // returns l
 TSliceVec       row      (TSliceMat      m, int i);                 // row 'i'
 TSliceVec       col      (TSliceMat      m, int i);                 // col 'j'
 TSliceVec       diag     (TSliceMat      m, int i = 0);             //  -i = diag. starting on row i, +i = diag. starting on col i
+TSliceMat       rev_rows (TSliceMat      m);                        // reverse each row: flips matrix left/right
+TSliceMat       rev_cols (TSliceMat      m);                        // reverse each col: flips matrix up/down
 TSliceMat       transpose(TSliceMat      m);                        // transpose of 'm'
 
 TConstSliceMat  repeat   (TSliceVec      v, int rows = VL_REPEAT);  // returns given vector repeated 'rows' times
 
 
-// --- SliceMat Inlines -------------------------------------------------------
+// --- SliceMat functions -----------------------------------------------------
 
+void    Add          (TConstSliceMat a, TConstSliceMat b, TSliceMat result);
+void    Subtract     (TConstSliceMat a, TConstSliceMat b, TSliceMat result);
+void    Multiply     (TConstSliceMat a, TConstSliceMat b, TSliceMat result);
+void    Divide       (TConstSliceMat a, TConstSliceMat b, TSliceMat result);
+
+void    Negate       (TConstSliceMat m,         TSliceMat result);
+void    Multiply     (TConstSliceMat m, TElt s, TSliceMat result);
+void    MultiplyAccum(TConstSliceMat m, TElt s, TSliceMat result);
+void    Divide       (TConstSliceMat m, TElt s, TSliceMat result);
+
+void    Multiply     (TConstSliceMat m, TConstSliceVec v, TSliceVec result);
+void    Multiply     (TConstSliceVec v, TConstSliceMat m, TSliceVec result);
+
+TElt    Sum            (TConstSliceMat m);
+TElt    InnerProduct   (TConstSliceMat a, TConstSliceMat b);
+void    OuterProduct   (TConstSliceVec a, TConstSliceVec b, TSliceMat result);
+void    HadamardProduct(TConstSliceMat a, TConstSliceMat b, TSliceMat result);
+
+#ifndef VL_NO_REAL
+bool    Invert(TConstSliceMat m, TSliceMat result, TElt* determinant = 0, TElt epsilon = TElt(1e-20));  // 'result' must be sized correctly
+bool    Invert(TConstSliceMat m, TRefMat   result, TElt* determinant = 0, TElt epsilon = TElt(1e-20));  // 'result' must be sized correctly
+// If 'm' is invertible, returns true and sets 'result' to its inverse, otherwise returns false. Sets 'determinant' if supplied -- this will be zero if 'm' is degenerate.
+#endif
+
+void    Transpose(TConstSliceMat m, TSliceMat result);
+void    Absolute (TConstSliceMat m, TSliceMat result);
+void    Clamp    (TSliceMat      m, TElt eps = TElt(1e-7));  // Clamp |elt| < eps to zero
+int     Compare  (TConstSliceMat a, TConstSliceMat b);  // Lexicographic compare: -1/0/+1 = less/equal/greater. Note: </> operators are strict element-wise compare, this is for e.g. sorting.
+
+
+// --- SliceMat Inlines -------------------------------------------------------
 
 // TConstSliceMat
 
@@ -186,12 +225,8 @@ inline TConstSliceMat::TConstSliceMat() : data(0), cols(0), cspan(0), rows(0), r
 {
 }
 
-inline TConstSliceMat::TConstSliceMat(int r, int c, int rs, int cs, const TElt data[]) :
-    data (data),
-    cols (c),
-    cspan(cs),
-    rows (r),
-    rspan(rs)
+inline TConstSliceMat::TConstSliceMat(int r, int c, int rs, int cs, const TElt d[]) :
+    data(d), cols(c), cspan(cs), rows(r), rspan(rs)
 {
 }
 
@@ -213,6 +248,7 @@ inline int TConstSliceMat::Elts() const
 inline TConstSliceVec TConstSliceMat::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, rows, "(SliceMat::(i)) index out of range");
+
     return TConstSliceVec(cols, cspan, data + i * rspan);
 }
 
@@ -220,7 +256,22 @@ inline const TElt& TConstSliceMat::operator() (int i, int j) const
 {
     VL_RANGE_MSG(i, 0, rows, "(SliceMat::(i,j)) i index out of range");
     VL_RANGE_MSG(j, 0, cols, "(SliceMat::(i,j)) j index out of range");
+
     return data[i * rspan + j * cspan];
+}
+
+inline bool TConstSliceMat::IsNull() const
+{
+    return data == 0;
+}
+
+inline void TConstSliceMat::ReferTo(TConstSliceMat m)
+{
+    data  = m.data;
+    cols  = m.cols;
+    cspan = m.cspan;
+    rows  = m.rows;
+    rspan = m.rspan;
 }
 
 // TSliceMat
@@ -229,12 +280,8 @@ inline TSliceMat::TSliceMat() : data(0), cols(0), cspan(0), rows(0), rspan(0)
 {
 }
 
-inline TSliceMat::TSliceMat(int r, int c, int rs, int cs, TElt data[]) :
-    data (data),
-    cols (c),
-    cspan(cs),
-    rows (r),
-    rspan(rs)
+inline TSliceMat::TSliceMat(int r, int c, int rs, int cs, TElt d[]) :
+    data (d), cols (c), cspan(cs), rows (r), rspan(rs)
 {
 }
 
@@ -260,15 +307,53 @@ inline int TSliceMat::Elts() const
 
 inline TSliceVec TSliceMat::operator [] (int i) const
 {
-    VL_RANGE_MSG(i, 0, rows, "(SliceMat::(i)) index out of range");
+    VL_INDEX_MSG(i, rows, "(SliceMat::(i)) index out of range");
+
     return TSliceVec(cols, cspan, data + i * rspan);
 }
 
 inline TElt& TSliceMat::operator() (int i, int j) const
 {
-    VL_RANGE_MSG(i, 0, rows, "(SliceMat::(i,j)) i index out of range");
-    VL_RANGE_MSG(j, 0, cols, "(SliceMat::(i,j)) j index out of range");
+    VL_INDEX_MSG(i, rows, "(SliceMat::(i,j)) i index out of range");
+    VL_INDEX_MSG(j, cols, "(SliceMat::(i,j)) j index out of range");
+
     return data[i * rspan + j * cspan];
+}
+
+inline bool TSliceMat::IsNull() const
+{
+    return data == 0;
+}
+
+inline const TSliceMat& TSliceMat::operator = (VLDiag k) const
+{
+    MakeDiag(TElt(k));
+    return *this;
+}
+
+inline const TSliceMat& TSliceMat::operator = (VLBlock k) const
+{
+    MakeBlock(TElt(k));
+    return *this;
+}
+
+template<class T, class U> inline const TSliceMat& TSliceMat::operator = (const T& m) const
+{
+    VL_ASSERT_MSG(m.Rows() == rows || m.Rows() == VL_REPEAT, "(SliceMat::=) Matrix rows don't match");
+
+    for (int i = 0; i < rows; i++)
+        (*this)[i] = m[i];
+
+    return *this;
+}
+
+inline void TSliceMat::ReferTo(TSliceMat m)
+{
+    data  = m.data;
+    cols  = m.cols;
+    cspan = m.cspan;
+    rows  = m.rows;
+    rspan = m.rspan;
 }
 
 // Comparison Operators
@@ -278,17 +363,32 @@ inline bool operator != (TConstSliceMat a, TConstSliceMat b)
     return !(a == b);
 }
 
-inline bool same_size(TConstSliceMat a, TConstSliceMat b)
-{
-    return a.cols == b.cols && a.rows == b.rows;
-}
-
 inline bool is_square(TConstSliceMat m)
 {
     return m.rows == m.cols;
 }
 
-// Mat Arithmetic Operators
+inline bool same_size(TConstSliceMat a, TConstSliceMat b)
+{
+    return a.cols == b.cols && a.rows == b.rows;
+}
+
+inline bool compatible(TConstSliceMat a, TConstSliceMat b)
+{
+    bool rowsOk = (a.rows == VL_REPEAT) ? (b.rows != VL_REPEAT) : (a.rows == b.rows || b.rows == VL_REPEAT);
+    bool colsOk = (a.cols == VL_REPEAT) ? (b.cols != VL_REPEAT) : (a.cols == b.cols || b.cols == VL_REPEAT);
+
+    return rowsOk && colsOk;
+}
+
+inline int repeat_rows(TConstSliceMat a, TConstSliceMat b)
+{
+    VL_ASSERT_MSG(a.rows != VL_REPEAT || b.rows != VL_REPEAT, "(SliceMat) both matrices have VL_REPEAT rows, no row count");
+
+    return a.rows != VL_REPEAT ? a.rows : b.rows;
+}
+
+// Arithmetic Operators
 
 inline TConstSliceMat operator + (TConstSliceMat m)
 {
@@ -297,12 +397,29 @@ inline TConstSliceMat operator + (TConstSliceMat m)
 
 inline TElt trace(TConstSliceMat m)
 {
-    TElt  result = vl_0;
+    TElt result = vl_0;
 
     for (int i = 0; i < m.rows; i++)
         result += m(i, i);
 
     return result;
 }
+
+inline TElt sum(TConstSliceMat m)
+{
+    return Sum(m);
+}
+
+inline TElt sumsqr(TConstSliceMat m)
+{
+    return InnerProduct(m, m);
+}
+
+#ifndef VL_NO_REAL
+inline TElt frob(TConstSliceMat m)
+{
+    return sqrt(InnerProduct(m, m));
+}
+#endif
 
 #endif

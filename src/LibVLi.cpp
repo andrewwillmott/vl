@@ -10,7 +10,7 @@
 #include <string.h>
 
 #define VL_V_ELT int
-#define VL_V_SUFF(X) X ## i
+#define VL_VS(X) X ## i
 
 #define VL_NO_REAL
 #define VL_PRINT_INT
@@ -30,12 +30,15 @@
 #include "VL/Stream234.cpp"
 
 #include "VL/Vec.cpp"
+#include "VL/VecRef.cpp"
 #include "VL/VecSlice.cpp"
 
 #include "VL/Mat.cpp"
+#include "VL/MatRef.cpp"
 #include "VL/MatSlice.cpp"
 
 #include "VL/Vol.cpp"
+#include "VL/VolRef.cpp"
 #include "VL/VolSlice.cpp"
 
 #include "VL/Print.cpp"

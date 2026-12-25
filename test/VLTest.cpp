@@ -13,7 +13,6 @@
 using std::cout;
 using std::endl;
 using std::ostream;
-using std::setprecision;
 
 void TestBasics();
 

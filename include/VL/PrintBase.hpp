@@ -37,7 +37,6 @@ int vl_snprintf_adv(char*& str, size_t& sz, const char* fmt, int s, int r, int c
 
 int sn_adv(char*& str, size_t& size, int chars);  // Wrapper to get same behaviour from snprintf variants -- chars = sn_adv(str, sz, snprintf(str, sz, ...))
 
-#if VL_CXX_11
 // Some C++11 adapters that allow using the same '_adv' pattern as above with snprintf
 template<class... Args> int snprintf_adv   (char*& str, size_t& size, const char* fmt, Args... args);
 template<class... Args> int snprintf_append(char*  str, size_t  size, const char* fmt, Args... args);  // appends, returns size of final string
@@ -54,7 +53,6 @@ template<class S, class... Args> S& vl_ssprintf_adv    (S& str, size_t& cursor, 
 // Shortcuts for fprintf(stdout, ...)
 template<class... Args> int vl_printf(Args... args);
 template<class... Args> int vl_print (Args... args);
-#endif
 
 //
 // For the 'format' argument above, you can use one of the pre-defined formats:
@@ -176,7 +174,15 @@ inline int sn_adv(char*& str, size_t& size, int chars)
     return chars;
 }
 
-#if VL_CXX_11
+// Compilers can't check the fmt rather than call site...
+#ifdef __GNUC__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-security"
+#endif
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wformat-security"
+#endif
 
 template<class... Args> inline int snprintf_adv(char*& str, size_t& size, const char* fmt, Args... args)
 {
@@ -201,10 +207,10 @@ template<class S, class... Args> S& ssprintf(S& str, const char* fmt, Args... ar
 {
     size_t size = str.capacity();
     str.resize(size);
-    int chars = snprintf(str.data(), size + 1, fmt, args...);
+    int chars = snprintf((char*) str.data(), size + 1, fmt, args...);
     str.resize(chars);
     if (chars >= size)
-        snprintf(str.data(), chars + 1, fmt, args...);
+        snprintf((char*) str.data(), chars + 1, fmt, args...);
     return str;
 }
 
@@ -214,10 +220,10 @@ template<class S, class... Args> S& ssprintf_adv(S& str, size_t& cursor, const c
     VL_ASSERT(cursor <= size);
 
     str.resize(size);
-    int chars = snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
+    int chars = snprintf((char*) str.data() + cursor, size + 1 - cursor, fmt, args...);
     str.resize(cursor + chars);
     if (cursor + chars >= size)
-        snprintf(str.data() + cursor, chars + 1, fmt, args...);
+        snprintf((char*) str.data() + cursor, chars + 1, fmt, args...);
     cursor += chars;
     return str;
 }
@@ -232,10 +238,10 @@ template<class S, class... Args> S& vl_ssprintf(S& str, const char* fmt, Args...
 {
     size_t size = str.capacity();
     str.resize(size);
-    int chars = vl_snprintf(str.data(), size + 1, fmt, args...);
+    int chars = vl_snprintf((char*) str.data(), size + 1, fmt, args...);
     str.resize(chars);
     if (chars >= size)
-        vl_snprintf(str.data(), chars + 1, fmt, args...);
+        vl_snprintf((char*) str.data(), chars + 1, fmt, args...);
     return str;
 }
 
@@ -245,10 +251,10 @@ template<class S, class... Args> inline S& vl_ssprintf_adv(S& str, size_t& curso
     VL_ASSERT(cursor <= size);
 
     str.resize(size);
-    int chars = vl_snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
+    int chars = vl_snprintf((char*) str.data() + cursor, size + 1 - cursor, fmt, args...);
     str.resize(cursor + chars);
     if (cursor + chars >= size)
-        vl_snprintf(str.data() + cursor, chars + 1, fmt, args...);
+        vl_snprintf((char*) str.data() + cursor, chars + 1, fmt, args...);
     cursor += chars;
     return str;
 }
@@ -269,6 +275,11 @@ template<class... Args> int vl_print(Args... args)
     return vl_fprint(stdout, args...);
 }
 
+#ifdef __GNUC__
+#pragma GCC diagnostic pop
+#endif
+#ifdef __clang__
+#pragma clang diagnostic pop
 #endif
 
 #endif

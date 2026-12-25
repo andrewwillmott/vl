@@ -23,33 +23,29 @@
 
 // --- Factorization routines--------------------------------------------------
 
-TMElt QRFactorization(TRefMat A, TMat&   Q, TMat&   R);
-TMElt QRFactorization(TRefMat A, TRefMat Q, TRefMat R);
-// Factor A into an orthogonal matrix Q and an upper-triangular matrix R.
-// Destroys A.
+// Factor A into an orthogonal matrix Q and an upper-triangular matrix R:
+TMElt QRFactorization( const TMat& A, TMat&   Q, TMat&   R);  // Resizes Q/R as necessary.
+TMElt QRFactorization(TConstRefMat A, TMat&   Q, TMat&   R);  // Resizes Q/R as necessary.
+TMElt QRFactorization(     TRefMat A, TRefMat Q, TRefMat R);  // No allocation. Destroys A.
 
-void  SVDFactorization(TRefMat A, TMat&   U, TMat&   V, TMVec&   diagonal);
-void  SVDFactorization(TRefMat A, TRefMat U, TRefMat V, TMRefVec diagonal);
-// Factor A into U D V^t. Destroys A.
+// Factor A into U D V^t:
+void  SVDFactorization( const TMat& A, TMat&   U, TMat&   V, TMVec&   diagonal);  // Resizes U, V, diagonal as necessary.
+void  SVDFactorization(TConstRefMat A, TMat&   U, TMat&   V, TMVec&   diagonal);  // Resizes U, V, diagonal as necessary.
+void  SVDFactorization(     TRefMat A, TRefMat U, TRefMat V, TMRefVec diagonal);  // No allocation. Destroys A.
 
-bool  Cholesky(TConstRefMat A, TRefMat L);
-// Factors symmetric positive definite matrix 'A' into L Lt, where
-// L is lower triangular.
-void  BacksolveLLt(TConstRefMat L, TRefVec x, TConstRefVec b);
-// Given 'L' from a Cholesky decomposition, solve L Lt x = b.
+// Factor A into L L^t:
+bool  Cholesky    (TConstRefMat A, TRefMat L);  // Factors symmetric positive definite matrix 'A' into L Lt, where L is lower triangular.
+void  BacksolveLLt(TConstRefMat L, TRefVec x, TConstRefVec b);  // Given 'L' from a Cholesky decomposition, solve L Lt x = b.
 
 // --- Utility routines--------------------------------------------------------
 
 TMat  GramSchmidt        (TConstRefMat M);  // Orthogonalises rows of 'M' by applying the Gram-Schmidt process
 TMat  ModifiedGramSchmidt(TConstRefMat M);  // Modified Gram-Schmidt -- more numerically stable, uses more memory.
 
-bool  GaussianEliminate(TRefMat A, TMElt epsilon);
-// Perform Gaussian elimination on A.
-void  BackSubstitute   (TRefMat A, TMElt epsilon);
-// Perform back substitution on a matrix in row echelon form, transforming it into reduced row echelon form.
+bool  GaussianEliminate(TRefMat A, TMElt epsilon);  // Perform Gaussian elimination on A.
+void  BackSubstitute   (TRefMat A, TMElt epsilon);  // Perform back substitution on a matrix in row echelon form, transforming it into reduced row echelon form.
 
-void  RowEchelonForm       (TRefMat A, TMElt epsilon);
-// Synonym for GaussianEliminate
+void  RowEchelonForm       (TRefMat A, TMElt epsilon);  // Synonym for GaussianEliminate
 void  ReducedRowEchelonForm(TRefMat A, TMElt epsilon);
 // Transforms A into reduced row echelon form (often abbreviated rref).
 // The number of non-zero rows is the rank of the matrix.
@@ -60,6 +56,6 @@ TMElt LeftHouseholder (TRefMat A, TRefMat U, int i); // Apply Householder xform 
 TMElt RightHouseholder(TRefMat A, TRefMat V, int i); // Apply Householder xform for row i on right of A
 
 void  Bidiagonalize(TRefMat A, TRefMat U, TRefMat V, TRefVec diagonal, TRefVec superDiag);  // bidiagonalize 'A' using Householder transforms
-void  Diagonalize  (                                 TRefVec diagonal, TRefVec superDiag, TRefMat U, TRefMat V);  // Diagonalise diagonal/superDiagonal 
+void  Diagonalize  (                                 TRefVec diagonal, TRefVec superDiag, TRefMat U, TRefMat V);  // Diagonalise diagonal/superDiagonal
 
 #endif

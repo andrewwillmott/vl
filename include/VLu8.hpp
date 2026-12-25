@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 #define VL_V_ELT uint8_t
-#define VL_V_SUFF(X) X ## u8
+#define VL_VS(X) X ## u8
 #define VL_NO_REAL
 #define VL_PRINT_INT
 

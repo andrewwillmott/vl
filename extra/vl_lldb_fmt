@@ -1,0 +1,7 @@
+type summary add -s "[${var.x} ${var.y}]" -x "Vec2.$"
+type summary add -s "[${var.x} ${var.y} ${var.z}]" -x "Vec3.$"
+type summary add -s "[${var.x} ${var.y} ${var.z} ${var.w}]" -x "Vec4.$"
+
+type summary add -s "[${var.x} ${var.y}]" -x "Mat2.$"
+type summary add -s "[${var.x} ${var.y} ${var.z}]" -x "Mat3.$"
+type summary add -s "[${var.x} ${var.y} ${var.z} ${var.w}]" -x "Mat4.$"

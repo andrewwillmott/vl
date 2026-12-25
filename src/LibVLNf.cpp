@@ -8,21 +8,17 @@
 
 
 #define VL_V_ELT float
-#define VL_V_SUFF(X) X ## f
+#define VL_VS(X) X ## f
 
 #include "VL/Begin.hpp"
 
 #include "VL/Vec.cpp"
+#include "VL/VecRef.cpp"
 #include "VL/VecSlice.cpp"
 
 #include "VL/Mat.cpp"
+#include "VL/MatRef.cpp"
 #include "VL/MatSlice.cpp"
-
-#include "VL/SparseVec.cpp"
-#include "VL/SubSVec.cpp"
-
-#include "VL/SparseMat.cpp"
-#include "VL/SubSMat.cpp"
 
 #include "VL/Solve.cpp"
 #include "VL/Factor.cpp"

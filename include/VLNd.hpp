@@ -10,17 +10,22 @@
 #ifndef VLNd_H
 #define VLNd_H
 
-#define VL_V_REAL double
-#define VL_V_SUFF(X) X ## d
+#define VL_V_ELT double
+#define VL_VS(X) X ## d
 
-#include "VL.hpp"
+#include "VL/Begin.hpp"
 
-#include "VLVec.hpp"
-#include "VLMat.hpp"
+#include "VL/Constants.hpp"
+#include "VL/Vec.hpp"
+#include "VL/Mat.hpp"
+#include "VL/Vol.hpp"
 
-#include "VLSolve.hpp"
-#include "VLFactor.hpp"
+#include "VL/Solve.hpp"
+#include "VL/Factor.hpp"
 
-#include "VLUndef.hpp"
+#include "VL/Print.hpp"
+#include "VL/Stream.hpp"
+
+#include "VL/End.hpp"
 
 #endif

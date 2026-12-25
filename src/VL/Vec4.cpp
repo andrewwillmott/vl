@@ -9,7 +9,6 @@
 
 #include "VL/Vec4.hpp"
 
-
 TVec4& TVec4::MakeUnit(int n, TElt k)
 {
     if (n == 0)
@@ -39,6 +38,16 @@ bool TVec4::operator != (const TVec4& a) const
 bool TVec4::operator < (const TVec4& a) const
 {
     return x < a.x && y < a.y && z < a.z && w < a.w;
+}
+
+bool TVec4::operator > (const TVec4& a) const
+{
+    return x > a.x && y > a.y && z > a.z && w > a.w;
+}
+
+bool TVec4::operator <= (const TVec4& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z && w <= a.w;
 }
 
 bool TVec4::operator >= (const TVec4& a) const

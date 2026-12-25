@@ -8,7 +8,16 @@
 #define VL234i_H
 
 #include <cmath>
-// Default definitions
+/*
+    File:       Defs.hpp
+
+    Function:   Various top-level definitions for VL.
+
+    Copyright:  Andrew Willmott
+*/
+
+#ifndef VL_DEFS_H
+#define VL_DEFS_H
 
 #ifdef VL_NS
     #define VL_NS_BEGIN namespace VL_NS {
@@ -18,6 +27,7 @@
     #define VL_NS_END
 #endif
 
+// Used to allow repeated elements with a stride of zero -- see repeat()
 #define VL_REPEAT 0x7FFFFFFF
 
 #define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
@@ -59,6 +69,53 @@
 #ifndef VL_CXX_11
     #define VL_CXX_11 __cplusplus >= 201103L
 #endif
+
+// GCC anon struct workaround
+
+#if defined(__GNUC__) && !defined(__clang__)
+    // When gcc added c++11-style non-POD support in unions, they forgot(?)
+    // to extend it to anon structs. Still the case as of gcc 16.
+    #define VL_ANON_STRUCT_POD
+#endif
+
+#ifdef VL_ANON_STRUCT_POD
+    #define VL_ASP_DECL(X) X
+#else
+    #define VL_ASP_DECL(X)
+#endif
+
+// Shared typedefs and compile constraints on assign/construct interop
+
+// These declare class types and optionally compile-time dimension.
+#define VL_VEC_TYPE(ELT, N) const static int kVDim = N; typedef ELT Elt;
+#define VL_MAT_TYPE(VEC, N) const static int kMDim = N; typedef VEC::Elt Elt; typedef VEC Vec;
+#define VL_VOL_TYPE(MAT, N) const static int kLDim = N; typedef MAT::Elt Elt; typedef MAT::Vec Vec; typedef MAT Mat;
+
+#define VL_VECN_TYPE(ELT) VL_VEC_TYPE(ELT, 0);  // 0 means dimension only known at run-time
+#define VL_MATN_TYPE(VEC) VL_MAT_TYPE(VEC, 0);
+#define VL_VOLN_TYPE(MAT) VL_VOL_TYPE(MAT, 0);
+
+// Template SFINAE machinery for checking if dimensions match. Ensures that
+// dimension mismatches are caught at compile time where possible, even
+// when element types are different.
+template<int NA, int NB> struct VLDim { typedef void NoMatch;};
+template<int N> struct VLDim<N, N> { typedef void RTMatch; typedef void CTMatch; };
+template<int N> struct VLDim<N, 0> { typedef void RTMatch; };
+template<int N> struct VLDim<0, N> { typedef void RTMatch; };
+template<>      struct VLDim<0, 0> { typedef void RTMatch; };
+
+// Codify this so it's easier to change in one place. We allow a template with
+// these tags to be enabled as long as there's no mismatch detectable at compile
+// time. This same check also rules out different entity types. (No assigning
+// vectors to matrices etc.)
+#define VL_V_DIM class U = typename VLDim<kVDim, T::kVDim>::RTMatch
+#define VL_M_DIM class U = typename VLDim<kMDim, T::kMDim>::RTMatch
+#define VL_L_DIM class U = typename VLDim<kLDim, T::kLDim>::RTMatch
+
+#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
+#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
+
+#endif
 #define VL_NO_REAL
 #define VL_PRINT_INT
 
@@ -69,7 +126,7 @@
 
 enum    VLDiag       { vl_I = 1, vl_minus_I = -1, vl_nI = -1 };
 enum    VLBlock      { vl_zero = 0, vl_one = 1, vl_minus_one = -1, vl_0 = 0, vl_1 = 1, vl_n1 = -1 };
-enum    VLAxis       { vl_x, vl_y, vl_z, vl_w };
+enum    VLAxis       { vl_x, vl_y, vl_z, vl_w                        , vl_px = 0, vl_py, vl_pz, vl_pw };
 enum    VLMinusAxis  { vl_minus_x, vl_minus_y, vl_minus_z, vl_minus_w, vl_nx = 0, vl_ny, vl_nz, vl_nw };
 
 typedef VLAxis      vl_axis;        // e.g., Vecf(10, vl_axis(4)), Vec3f(vl_axis(i))
@@ -93,12 +150,6 @@ const double vl_huge = vld_huge;
 const float  vlf_eps = 1.19209290E-07F;
 const double vld_eps = 2.2204460492503131e-016;
 
-struct VLVecType { typedef void IsVec; typedef int Elt; };
-struct VLMatType { typedef void IsMat; typedef int Elt; };
-struct VLVolType { typedef void IsVol; typedef int Elt; };
-
-#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
-#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
 #define VL_CS(NAME) VL_PREFIX(vli, NAME)
 
 #endif
@@ -218,9 +269,11 @@ template<class T> inline T vl_clamp_upper(T x, T max)
 // --- Vec2 Class -------------------------------------------------------------
 
 
-class Vec2i : public VLVecType
+class Vec2i
 {
 public:
+    VL_VEC_TYPE(int, 2);
+
     // Constructors
     Vec2i();
     Vec2i(int x, int y);                 // (x, y)
@@ -233,7 +286,7 @@ public:
     explicit Vec2i(int s);
     explicit Vec2i(const int v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec2i(const T& v);
+    template<class T, VL_V_DIM> explicit Vec2i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 2; };   // Element count
@@ -250,7 +303,7 @@ public:
     Vec2i&       operator =  (VLAxis k);
     Vec2i&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec2i& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec2i& operator = (const T& v);
 
     Vec2i&       operator += (const Vec2i& a);
     Vec2i&       operator -= (const Vec2i& a);
@@ -262,10 +315,10 @@ public:
     // Comparison operators
     bool         operator == (const Vec2i& a) const; // v == a?
     bool         operator != (const Vec2i& a) const; // v != a?
-    bool         operator <  (const Vec2i& a) const; // All v.i <  a.i?
-    bool         operator >  (const Vec2i& a) const; // All v.i >  a.i?
-    bool         operator <= (const Vec2i& a) const; // All v.i <= a.i?
-    bool         operator >= (const Vec2i& a) const; // All v.i >= a.i?
+    bool         operator <  (const Vec2i& a) const; // All v_i <  a_i?
+    bool         operator >  (const Vec2i& a) const; // All v_i >  a_i?
+    bool         operator <= (const Vec2i& a) const; // All v_i <= a_i?
+    bool         operator >= (const Vec2i& a) const; // All v_i >= a_i?
 
     // Arithmetic operators
     Vec2i        operator + (const Vec2i& a) const;  // v + a
@@ -283,8 +336,13 @@ public:
     Vec2i&       MakeBlock(int k = vl_one);         // All-k vector
 
     // Data
-    int  x;
-    int  y;
+    union
+    {
+        int elts[2];
+        struct { int x, y; };
+        struct { int u, v; };
+        struct { int r, g; };
+    };
 };
 
 
@@ -302,6 +360,7 @@ Vec2i norm_safe(const Vec2i& v);                 // v / || v ||, handles || v ||
 Vec2i inv      (const Vec2i& v);                 // inverse: 1 / v
 #endif
 Vec2i abs      (const Vec2i& v);                 // abs(v_i)
+int  sum      (const Vec2i& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -335,32 +394,32 @@ inline Vec2i::Vec2i(const int v[]) :
 
 template<class T, class U> inline Vec2i::Vec2i(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 }
 
 inline int& Vec2i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const int& Vec2i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline int* Vec2i::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const int* Vec2i::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec2i& Vec2i::operator = (const Vec2i& v)
@@ -373,9 +432,9 @@ inline Vec2i& Vec2i::operator = (const Vec2i& v)
 
 template<class T, class U> inline Vec2i& Vec2i::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 
     return *this;
@@ -557,6 +616,11 @@ inline Vec2i abs(const Vec2i& v)
     return Vec2i(abs(v.x), abs(v.y));
 }
 
+inline int sum(const Vec2i& v)
+{
+    return v.x + v.y;
+}
+
 inline Vec2i& Vec2i::MakeUnit(int i, int k)
 {
     if (i == 0)
@@ -657,9 +721,11 @@ inline bool Vec2i::operator >= (const Vec2i& a) const
 
 class Vec2i;
 
-class Vec3i : public VLVecType
+class Vec3i
 {
 public:
+    VL_VEC_TYPE(int, 3);
+
     // Constructors
     Vec3i();
     Vec3i(int x, int y, int z);         // [x, y, z]
@@ -673,7 +739,7 @@ public:
     explicit Vec3i(int s);
     explicit Vec3i(const int v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec3i(const T& v);
+    template<class T, VL_V_DIM> explicit Vec3i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 3; };   // Element count
@@ -690,7 +756,7 @@ public:
     Vec3i&       operator =  (VLAxis k);
     Vec3i&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec3i& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec3i& operator = (const T& v);
 
     Vec3i&       operator += (const Vec3i& a);
     Vec3i&       operator -= (const Vec3i& a);
@@ -703,6 +769,8 @@ public:
     bool         operator == (const Vec3i& a) const; // v == a?
     bool         operator != (const Vec3i& a) const; // v != a?
     bool         operator <  (const Vec3i& a) const; // All v.i <  a.i?
+    bool         operator >  (const Vec3i& a) const; // All v.i >  a.i?
+    bool         operator <= (const Vec3i& a) const; // All v.i <= a.i?
     bool         operator >= (const Vec3i& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -725,9 +793,22 @@ public:
     const Vec2i& AsVec2() const;
 
     // Data
-    int x;
-    int y;
-    int z;
+    union
+    {
+        int elts[3];
+        struct { int x, y, z; };
+        struct { int u, v, s; };
+        struct { int r, g, b; };
+    #ifdef VL_ANON_STRUCT_POD
+        Vec2i xy;
+        Vec2i rg;
+        Vec2i uv;
+    #else
+        struct { Vec2i xy; int _w; }; struct { int _x; Vec2i yz; };
+        struct { Vec2i rg; int _b; }; struct { int _r; Vec2i gb; };
+        struct { Vec2i uv; int _s; }; struct { int _u; Vec2i vs; };
+    #endif
+    };
 };
 
 
@@ -749,6 +830,7 @@ Vec3i inv      (const Vec3i& v);                 // inverse: 1 / v
 Vec2i proj     (const Vec3i& v);                 // homogeneous projection
 #endif
 Vec3i abs      (const Vec3i& v);                 // abs(v_i)
+int  sum      (const Vec3i& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -770,11 +852,28 @@ inline Vec3i::Vec3i(const Vec3i& v)  :
     z(v.z)
 {}
 
-inline Vec3i::Vec3i(const Vec2i& v, int z_in) :
+inline Vec3i::Vec3i(const Vec2i& v, int zIn) :
     x(v.x),
     y(v.y),
-    z(z_in)
+    z(zIn)
 {}
+
+inline Vec3i::Vec3i(VLBlock k) :
+    x(int(k)),
+    y(int(k)),
+    z(int(k))
+{
+}
+
+inline Vec3i::Vec3i(VLAxis a, int s)
+{
+    MakeUnit(a, s);
+}
+
+inline Vec3i::Vec3i(VLMinusAxis a, int s)
+{
+    MakeUnit(a, -s);
+}
 
 inline Vec3i::Vec3i(int s) :
     x(s),
@@ -790,32 +889,32 @@ inline Vec3i::Vec3i(const int v[]) :
 
 template<class T, class U> inline Vec3i::Vec3i(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 }
 
 inline int& Vec3i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const int& Vec3i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline int* Vec3i::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const int* Vec3i::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec3i& Vec3i::operator = (const Vec3i& v)
@@ -829,9 +928,9 @@ inline Vec3i& Vec3i::operator = (const Vec3i& v)
 
 template<class T, class U> inline Vec3i& Vec3i::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 
     return *this;
@@ -1008,23 +1107,6 @@ inline Vec3i& Vec3i::MakeBlock(int k)
 }
 
 
-inline Vec3i::Vec3i(VLBlock k) :
-    x(int(k)),
-    y(int(k)),
-    z(int(k))
-{
-}
-
-inline Vec3i::Vec3i(VLAxis a, int s)
-{
-    MakeUnit(a, s);
-}
-
-inline Vec3i::Vec3i(VLMinusAxis a, int s)
-{
-    MakeUnit(a, -s);
-}
-
 inline Vec3i& Vec3i::operator = (VLBlock k)
 {
     MakeBlock(int(k));
@@ -1058,6 +1140,16 @@ inline bool Vec3i::operator < (const Vec3i& a) const
     return x < a.x && y < a.y && z < a.z;
 }
 
+inline bool Vec3i::operator > (const Vec3i& a) const
+{
+    return x > a.x && y > a.y && z > a.z;
+}
+
+inline bool Vec3i::operator <= (const Vec3i& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z;
+}
+
 inline bool Vec3i::operator >= (const Vec3i& a) const
 {
     return x >= a.x && y >= a.y && z >= a.z;
@@ -1065,14 +1157,13 @@ inline bool Vec3i::operator >= (const Vec3i& a) const
 
 inline Vec2i& Vec3i::AsVec2()
 {
-    return (Vec2i&) *this;
+    return xy;
 }
 
 inline const Vec2i& Vec3i::AsVec2() const
 {
-    return (const Vec2i&) *this;
+    return xy;
 }
-
 
 inline int dot(const Vec3i& a, const Vec3i& b)
 {
@@ -1144,6 +1235,11 @@ inline Vec3i abs(const Vec3i& v)
     return Vec3i(abs(v.x), abs(v.y), abs(v.z));
 }
 
+inline int sum(const Vec3i& v)
+{
+    return v.x + v.y + v.z;
+}
+
 #endif
 
 #ifndef VLI_VEC4_H
@@ -1156,9 +1252,11 @@ inline Vec3i abs(const Vec3i& v)
 class Vec2i;
 class Vec3i;
 
-class Vec4i : public VLVecType
+class Vec4i
 {
 public:
+    VL_VEC_TYPE(int, 4);
+
     // Constructors
     Vec4i();
     Vec4i(int x, int y, int z, int w);      // [x, y, z, w]
@@ -1172,7 +1270,7 @@ public:
     explicit Vec4i(int s);
     explicit Vec4i(const int v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec4i(const T& v);
+    template<class T, VL_V_DIM> explicit Vec4i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 4; };   // Element count
@@ -1189,7 +1287,7 @@ public:
     Vec4i&       operator =  (VLAxis k);
     Vec4i&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec4i& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec4i& operator = (const T& v);
 
     Vec4i&       operator += (const Vec4i& a);
     Vec4i&       operator -= (const Vec4i& a);
@@ -1202,6 +1300,8 @@ public:
     bool         operator == (const Vec4i& a) const; // v == a ?
     bool         operator != (const Vec4i& a) const; // v != a ?
     bool         operator <  (const Vec4i& a) const; // All v.i <  a.i?
+    bool         operator >  (const Vec4i& a) const; // All v.i >  a.i?
+    bool         operator <= (const Vec4i& a) const; // All v.i <= a.i?
     bool         operator >= (const Vec4i& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -1226,10 +1326,22 @@ public:
     const Vec3i& AsVec3() const;
 
     // Data
-    int x;
-    int y;
-    int z;
-    int w;
+    union
+    {
+        int elts[4];
+        struct { int x, y, z, w; };
+        struct { int r, g, b, a; };
+        struct { int u, v, s, t; };
+    #ifdef VL_ANON_STRUCT_POD
+        Vec2i xy; Vec3i xyz;
+        Vec2i rg; Vec3i rgb;
+        Vec2i uv; Vec3i uvs;
+    #else
+        struct { Vec3i xyz; int _w; }; struct { int _x; Vec3i yzw; }; struct { Vec2i xy; Vec2i zw; }; struct { int _x1; Vec2i yz; int _w1; };
+        struct { Vec3i rgb; int _a; }; struct { int _r; Vec3i gba; }; struct { Vec2i rg; Vec2i ba; }; struct { int _r1; Vec2i gb; int _a1; };
+        struct { Vec3i uvs; int _t; }; struct { int _u; Vec3i vst; }; struct { Vec2i uv; Vec2i st; }; struct { int _u1; Vec2i vs; int _t1; };
+    #endif
+    };
 };
 
 
@@ -1248,6 +1360,7 @@ Vec4i inv      (const Vec4i& v);              // inverse: 1 / v
 Vec3i proj     (const Vec4i& v);              // hom. projection
 #endif
 Vec4i abs      (const Vec4i& v);              // abs(v_i)
+int  sum      (const Vec4i& v);              // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -1271,12 +1384,27 @@ inline Vec4i::Vec4i(const Vec4i& v) :
     w(v.w)
 {}
 
-inline Vec4i::Vec4i(const Vec3i& v, int w_in) :
+inline Vec4i::Vec4i(const Vec3i& v, int wIn) :
     x(v.x),
     y(v.y),
     z(v.z),
-    w(w_in)
+    w(wIn)
 {
+}
+
+inline Vec4i::Vec4i(VLBlock k)
+{
+    MakeBlock(int(k));
+}
+
+inline Vec4i::Vec4i(VLAxis k, int s)
+{
+    MakeUnit(k, s);
+}
+
+inline Vec4i::Vec4i(VLMinusAxis k, int s)
+{
+    MakeUnit(k, -s);
 }
 
 inline Vec4i::Vec4i(int s) :
@@ -1296,32 +1424,32 @@ inline Vec4i::Vec4i(const int v[]) :
 
 template<class T, class U> inline Vec4i::Vec4i(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim|| v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 }
 
 inline int& Vec4i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const int& Vec4i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline int* Vec4i::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const int* Vec4i::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec4i& Vec4i::operator = (const Vec4i& v)
@@ -1336,10 +1464,10 @@ inline Vec4i& Vec4i::operator = (const Vec4i& v)
 
 template<class T, class U> inline Vec4i& Vec4i::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
-        (*this)[i] = Elt(v[i]);
+    for (int i = 0; i < kVDim; i++)
+        (*this)[i] = int(v[i]);
 
     return *this;
 }
@@ -1512,21 +1640,6 @@ inline Vec4i& Vec4i::MakeBlock(int k)
 }
 
 
-inline Vec4i::Vec4i(VLBlock k)
-{
-    MakeBlock(int(k));
-}
-
-inline Vec4i::Vec4i(VLAxis k, int s)
-{
-    MakeUnit(k, s);
-}
-
-inline Vec4i::Vec4i(VLMinusAxis k, int s)
-{
-    MakeUnit(k, -s);
-}
-
 inline Vec4i& Vec4i::operator = (VLBlock k)
 {
     MakeBlock(int(k));
@@ -1547,22 +1660,22 @@ inline Vec4i& Vec4i::operator = (VLMinusAxis k)
 
 inline Vec2i& Vec4i::AsVec2()
 {
-    return (Vec2i&) *this;
+    return xy;
 }
 
 inline const Vec2i& Vec4i::AsVec2() const
 {
-    return (const Vec2i&) *this;
+    return xy;
 }
 
 inline Vec3i& Vec4i::AsVec3()
 {
-    return (Vec3i&) *this;
+    return xyz;
 }
 
 inline const Vec3i& Vec4i::AsVec3() const
 {
-    return (const Vec3i&) *this;
+    return xyz;
 }
 
 
@@ -1605,6 +1718,11 @@ inline Vec4i abs(const Vec4i& v)
     return Vec4i(abs(v.x), abs(v.y), abs(v.z), abs(v.w));
 }
 
+inline int sum(const Vec4i& v)
+{
+    return v.x + v.y + v.z + v.w;
+}
+
 #endif
 
 #ifndef VLI_MAT2_H
@@ -1614,10 +1732,10 @@ inline Vec4i abs(const Vec4i& v)
 
 // --- Mat2 Class -------------------------------------------------------------
 
-class Mat2i : public VLMatType
+class Mat2i
 {
 public:
-    typedef Vec2i Vec;
+    VL_MAT_TYPE(Vec2i, 2);
 
     // Constructors
     Mat2i();
@@ -1625,13 +1743,13 @@ public:
     Mat2i(const Vec2i v0, const Vec2i v1);
     Mat2i(const Mat2i& m);
 
-    Mat2i(Vec2i diagonal);
     Mat2i(VLDiag k);
     Mat2i(VLBlock k);
 
+    explicit Mat2i(Vec2i diagonal);
     explicit Mat2i(const int m[4]);
 
-    template<class T, class U = typename T::IsMat> explicit Mat2i(const T& v);
+    template<class T, VL_M_DIM> explicit Mat2i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 4; };
@@ -1652,7 +1770,7 @@ public:
     Mat2i&       operator =  (VLDiag k);
     Mat2i&       operator =  (VLBlock k);
 
-    template<class T, class U = typename T::IsMat> Mat2i& operator = (const T& m);
+    template<class T, VL_M_DIM> Mat2i& operator = (const T& m);
 
     Mat2i&       operator += (const Mat2i& m);
     Mat2i&       operator -= (const Mat2i& m);
@@ -1663,6 +1781,10 @@ public:
     // Comparison operators
     bool         operator == (const Mat2i& m) const; // M == N?
     bool         operator != (const Mat2i& m) const; // M != N?
+    bool         operator <  (const Mat2i& a) const; // All m_ij <  a_ij?
+    bool         operator >  (const Mat2i& a) const; // All m_ij >  a_ij?
+    bool         operator <= (const Mat2i& a) const; // All m_ij <= a_ij?
+    bool         operator >= (const Mat2i& a) const; // All m_ij >= a_ij?
 
     // Arithmetic operators
     Mat2i        operator + (const Mat2i& m) const;  // M + N
@@ -1681,8 +1803,17 @@ public:
     void         MakeBlock(int k = vl_one);         // all elts = k
 
     // Data
+#ifdef VL_ANON_STRUCT_POD
     Vec2i x;
     Vec2i y;
+#else
+    union
+    {
+        int  elts[4];
+        Vec2i row[2];
+        struct { Vec2i x; Vec2i y; };
+    };
+#endif
 };
 
 
@@ -1693,8 +1824,11 @@ Vec2i  operator *  (const Mat2i& m, const Vec2i& v);  // m * v
 Vec2i  operator *  (const Vec2i& v, const Mat2i& m);  // v * m
 Mat2i  operator *  (const int   s, const Mat2i& m);  // s * m
 
-Vec2i  row(const Mat2i& m, int i);             // Return row i of 'm' (same as m[i])
-Vec2i  col(const Mat2i& m, int j);             // Return column i of 'm'
+Vec2i  col(const Mat2i& m, int j);                // Return column i of 'm'
+Vec2i  row(const Mat2i& m, int i);                // Return row i of 'm' (same as m[i])
+
+void   set_col(Mat2i& m, int j, const Vec2i& v);  // Set column i of 'm'
+void   set_row(Mat2i& m, int i, const Vec2i& v);  // Set row i of 'm' (same as m[i] = v)
 
 Mat2i  trans(const Mat2i& m);                  // Transpose
 int   trace(const Mat2i& m);                  // Trace
@@ -1705,11 +1839,6 @@ Mat2i  inv  (const Mat2i& m);                  // Inverse
 #endif
 Mat2i  abs  (const Mat2i& m);                  // abs(m_ij)
 Mat2i  oprod(const Vec2i& a, const Vec2i& b);  // Outer product
-
-// The xform functions help avoid dependence on whether row or column
-// vectors are used to represent points and vectors.
-Vec2i  xform(const Mat2i& m, const Vec2i& v);  // Transform of v by m
-Mat2i  xform(const Mat2i& m, const Mat2i& n);  // Xform v -> m(n(v))
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -1737,11 +1866,6 @@ inline Mat2i::Mat2i(const Mat2i& m) :
 {
 }
 
-inline Mat2i::Mat2i(Vec2i diag)
-{
-    MakeDiag(diag);
-}
-
 inline Mat2i::Mat2i(VLDiag k)
 {
     MakeDiag(int(k));
@@ -1752,31 +1876,39 @@ inline Mat2i::Mat2i(VLBlock k)
     MakeBlock(int(k));
 }
 
-inline Mat2i::Mat2i(const int m[4])
+inline Mat2i::Mat2i(Vec2i diag)
 {
-    int* elts = (int*) this;
+    MakeDiag(diag);
+}
+
+inline Mat2i::Mat2i(const int ma[4])
+{
+    VL_ASP_DECL(int* elts = &x.x);
     for (int i = 0; i < 4; i++)
-        *elts++ = *m++;
+        elts[i] = ma[i];
 }
 
 template<class T, class U> inline Mat2i::Mat2i(const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat2) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat2) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = (Vec*) this);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 }
 
 inline Vec2i& Mat2i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 2, "(Mat2::[i]) index out of range");
-    return (&x)[i];
+    VL_ASP_DECL(Vec* row = (&x));
+    return row[i];
 }
 
 inline const Vec2i& Mat2i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 2, "(Mat2::[i]) index out of range");
-    return (&x)[i];
+    VL_ASP_DECL(const Vec* row = (&x));
+    return row[i];
 }
 
 inline int& Mat2i::operator () (int i, int j)
@@ -1784,7 +1916,8 @@ inline int& Mat2i::operator () (int i, int j)
     VL_RANGE_MSG(i, 0, 2, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 2, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(Vec* row = (&x));
+    return row[i][j];
 }
 
 inline int Mat2i::operator () (int i, int j) const
@@ -1792,17 +1925,20 @@ inline int Mat2i::operator () (int i, int j) const
     VL_RANGE_MSG(i, 0, 2, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 2, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(const Vec* row = (&x));
+    return row[i][j];
 }
 
 inline int* Mat2i::Ref()
 {
-    return &x.x;
+    VL_ASP_DECL(int* elts = &x.x);
+    return elts;
 }
 
 inline const int* Mat2i::Ref() const
 {
-    return &x.x;
+    VL_ASP_DECL(const int* elts = &x.x);
+    return elts;
 }
 
 inline void Mat2i::MakeZero()
@@ -1813,20 +1949,20 @@ inline void Mat2i::MakeZero()
 
 inline void Mat2i::MakeDiag(int k)
 {
-    x.x = k;          x.y = vl_zero;
-    y.x = vl_zero;    y.y = k;
+    x.x = k;       x.y = vl_zero;
+    y.x = vl_zero; y.y = k;
 }
 
 inline void Mat2i::MakeDiag(Vec2i d)
 {
-    x.x = d.x;        x.y = vl_zero;
-    y.x = vl_zero;    y.y = d.y;
+    x.x = d.x;     x.y = vl_zero;
+    y.x = vl_zero; y.y = d.y;
 }
 
 inline void Mat2i::MakeIdentity()
 {
-    x.x = vl_one;     x.y = vl_zero;
-    y.x = vl_zero;    y.y = vl_one;
+    x.x = vl_one;  x.y = vl_zero;
+    y.x = vl_zero; y.y = vl_one;
 }
 
 inline void Mat2i::MakeBlock(int k)
@@ -1857,10 +1993,11 @@ inline Mat2i& Mat2i::operator = (const Mat2i& m)
 
 template<class T, class U> inline Mat2i& Mat2i::operator = (const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat2::=) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat2::=) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = (&x));
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 
     return *this;
 }
@@ -2013,16 +2150,28 @@ inline Vec2i& operator *= (Vec2i& v, const Mat2i& m)
 }
 
 
-inline Vec2i row(const Mat2i& m, int i)
-{
-    VL_INDEX(i, 2);
-    return Vec2i(*(&m.x + i));
-}
-
 inline Vec2i col(const Mat2i& m, int j)
 {
     VL_INDEX(j, 2);
     return Vec2i(m.x[j], m.y[j]);
+}
+
+inline Vec2i row(const Mat2i& m, int i)
+{
+    VL_INDEX(i, 2);
+    return m[i];
+}
+
+inline void set_col(Mat2i& m, int j, const Vec2i& v)
+{
+    VL_INDEX(j, 2);
+    m.x[j] = v.x; m.y[j] = v.y;
+}
+
+inline void set_row(Mat2i& m, int i, const Vec2i& v)
+{
+    VL_INDEX(i, 2);
+    m[i] = v;
 }
 
 inline Mat2i trans(const Mat2i& m)
@@ -2061,10 +2210,10 @@ inline Mat2i adj(const Mat2i& m)
 
 class Vec4i;
 
-class Mat3i : public VLMatType
+class Mat3i
 {
 public:
-    typedef Vec3i Vec;
+    VL_MAT_TYPE(Vec3i, 3);
 
     // Constructors
     Mat3i();
@@ -2074,14 +2223,14 @@ public:
     Mat3i(Vec3i v0, Vec3i v1, Vec3i v2);
     Mat3i(const Mat3i& m);
 
-    Mat3i(Vec3i diagonal);
     Mat3i(VLDiag k);
     Mat3i(VLBlock k);
 
+    explicit Mat3i(Vec3i diagonal);  // diag(M) = diagonal
     explicit Mat3i(const Mat2i& m, int scale = int(vl_1));
     explicit Mat3i(const int m[9]);
 
-    template<class T, class U = typename T::IsMat> explicit Mat3i(const T& v);
+    template<class T, VL_M_DIM> explicit Mat3i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 9; };
@@ -2102,7 +2251,7 @@ public:
     Mat3i&       operator =  (VLDiag k);
     Mat3i&       operator =  (VLBlock k);
 
-    template<class T, class U = typename T::IsMat> Mat3i& operator = (const T& m);
+    template<class T, VL_M_DIM> Mat3i& operator = (const T& m);
 
     Mat3i&       operator += (const Mat3i& m);
     Mat3i&       operator -= (const Mat3i& m);
@@ -2113,6 +2262,10 @@ public:
     // Comparison operators
     bool         operator == (const Mat3i& m) const; // M == N?
     bool         operator != (const Mat3i& m) const; // M != N?
+    bool         operator <  (const Mat3i& a) const; // All m_ij <  a_ij?
+    bool         operator >  (const Mat3i& a) const; // All m_ij >  a_ij?
+    bool         operator <= (const Mat3i& a) const; // All m_ij <= a_ij?
+    bool         operator >= (const Mat3i& a) const; // All m_ij >= a_ij?
 
     // Arithmetic operators
     Mat3i        operator + (const Mat3i& m) const;  // M + N
@@ -2134,9 +2287,19 @@ public:
     Mat2i        AsMat2() const;
 
     // Data
+#ifdef VL_ANON_STRUCT_POD
     Vec3i x;
     Vec3i y;
     Vec3i z;
+#else
+    union
+    {
+        int  elt[9];
+        Vec3i row[3];
+        struct { Vec3i x; Vec3i y; Vec3i z; };
+        struct { Vec3i r; Vec3i g; Vec3i b; };
+    };
+#endif
 };
 
 
@@ -2147,8 +2310,11 @@ Vec3i  operator *  (const Mat3i& m, const Vec3i& v);  // m * v
 Vec3i  operator *  (const Vec3i& v, const Mat3i& m);  // v * m
 Mat3i  operator *  (const int   s, const Mat3i& m);  // s * m
 
-Vec3i  row(const Mat3i& m, int i);             // Return row i of 'm' (same as m[i])
-Vec3i  col(const Mat3i& m, int j);             // Return column i of 'm'
+Vec3i  col(const Mat3i& m, int j);                // Return column i of 'm'
+Vec3i  row(const Mat3i& m, int i);                // Return row i of 'm' (same as m[i])
+
+void   set_col(Mat3i& m, int j, const Vec3i& v);  // Set column i of 'm'
+void   set_row(Mat3i& m, int i, const Vec3i& v);  // Set row i of 'm' (same as m[i] = v)
 
 Mat3i  trans(const Mat3i& m);                  // Transpose
 int   trace(const Mat3i& m);                  // Trace
@@ -2159,12 +2325,6 @@ Mat3i  inv  (const Mat3i& m);                  // Inverse
 #endif
 Mat3i  abs  (const Mat3i& m);                  // abs(m_ij)
 Mat3i  oprod(const Vec3i& a, const Vec3i& b);  // Outer product
-
-// The xform functions help avoid dependence on whether row or column
-// vectors are used to represent points and vectors.
-Vec3i  xform(const Mat3i& m, const Vec3i& v);  // Transform of v by m
-Vec2i  xform(const Mat3i& m, const Vec2i& v);  // Hom. xform of v by m
-Mat3i  xform(const Mat3i& m, const Mat3i& n);  // Xform v -> m(n(v))
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -2199,11 +2359,6 @@ inline Mat3i::Mat3i(const Mat3i& m) :
 {
 }
 
-inline Mat3i::Mat3i(Vec3i d)
-{
-    MakeDiag(d);
-}
-
 inline Mat3i::Mat3i(VLDiag k)
 {
     MakeDiag(int(k));
@@ -2214,31 +2369,41 @@ inline Mat3i::Mat3i(VLBlock k)
     MakeBlock(int(k));
 }
 
-inline Mat3i::Mat3i(const int m[9])
+inline Mat3i::Mat3i(Vec3i d)
 {
-    int* elts = (int*) this;
+    MakeDiag(d);
+}
+
+inline Mat3i::Mat3i(const int ma[9])
+{
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 9; i++)
-        *elts++ = *m++;
+        elt[i] = ma[i];
 }
 
 template<class T, class U> inline Mat3i::Mat3i(const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat3) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat3) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 }
 
 inline Vec3i& Mat3i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 3, "(Mat3::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i];
 }
 
 inline const Vec3i& Mat3i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 3, "(Mat3::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i];
 }
 
 inline int& Mat3i::operator () (int i, int j)
@@ -2246,7 +2411,8 @@ inline int& Mat3i::operator () (int i, int j)
     VL_RANGE_MSG(i, 0, 3, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 3, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i][j];
 }
 
 inline int Mat3i::operator () (int i, int j) const
@@ -2254,17 +2420,20 @@ inline int Mat3i::operator () (int i, int j) const
     VL_RANGE_MSG(i, 0, 3, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 3, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i][j];
 }
 
 inline int* Mat3i::Ref()
 {
-    return &x.x;
+    VL_ASP_DECL(Elt* elt = &x.x);
+    return elt;
 }
 
 inline const int* Mat3i::Ref() const
 {
-    return &x.x;
+    VL_ASP_DECL(const Elt* elt = &x.x);
+    return elt;
 }
 
 inline void Mat3i::MakeZero()
@@ -2321,10 +2490,11 @@ inline Mat3i& Mat3i::operator = (VLBlock k)
 
 template<class T, class U> inline Mat3i& Mat3i::operator = (const T& m)
 {
-   VL_ASSERT_MSG(m.Rows() == Rows()|| m.Rows() == VL_REPEAT, "(Mat3::=) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat3::=) Matrix rows don't match");
 
-   for (int i = 0; i < Rows(); i++)
-       (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 
    return *this;
 }
@@ -2374,20 +2544,31 @@ inline Vec3i& operator *= (Vec3i& v, const Mat3i& m)
     return v;
 }
 
-inline Vec3i row(const Mat3i& m, int i)
-{
-    VL_INDEX(i, 3);
-    return Vec3i(*(&m.x + i));
-}
-
 inline Vec3i col(const Mat3i& m, int j)
 {
     VL_INDEX(j, 3);
     return Vec3i(m.x[j], m.y[j], m.z[j]);
 }
 
-#endif
+inline Vec3i row(const Mat3i& m, int i)
+{
+    VL_INDEX(i, 3);
+    return m[i];
+}
 
+inline void set_col(Mat3i& m, int j, const Vec3i& v)
+{
+    VL_INDEX(j, 3);
+    m.x[j] = v.x; m.y[j] = v.y; m.z[j] = v.z;
+}
+
+inline void set_row(Mat3i& m, int i, const Vec3i& v)
+{
+    VL_INDEX(i, 3);
+    m[i] = v;
+}
+
+#endif
 
 #ifndef VLI_MAT4_H
 #define VLI_MAT4_H
@@ -2398,10 +2579,10 @@ inline Vec3i col(const Mat3i& m, int j)
 
 class Vec3i;
 
-class Mat4i : public VLMatType
+class Mat4i
 {
 public:
-    typedef Vec4i Vec;
+    VL_MAT_TYPE(Vec4i, 4);
 
     // Constructors
     Mat4i();
@@ -2412,14 +2593,14 @@ public:
     Mat4i(Vec4i v0, Vec4i v1, Vec4i v2, Vec4i v3);
     Mat4i(const Mat4i& m);
 
-    Mat4i(Vec4i diagonal);
     Mat4i(VLDiag k);
     Mat4i(VLBlock k);
 
+    explicit Mat4i(Vec4i diagonal);
     explicit Mat4i(const Mat3i& m, int scale = int(vl_1));
     explicit Mat4i(const int data[16]);
 
-    template<class T, class U = typename T::IsMat> explicit Mat4i(const T& v);
+    template<class T, VL_M_DIM> explicit Mat4i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 16; };
@@ -2440,7 +2621,7 @@ public:
     Mat4i&       operator =  (VLDiag k);
     Mat4i&       operator =  (VLBlock k);
 
-    template<class T, class U = typename T::IsMat> Mat4i& operator = (const T& m);
+    template<class T, VL_M_DIM> Mat4i& operator = (const T& m);
 
     Mat4i&       operator += (const Mat4i& m);
     Mat4i&       operator -= (const Mat4i& m);
@@ -2451,6 +2632,10 @@ public:
     // Comparison operators
     bool         operator == (const Mat4i& m) const; // M == N?
     bool         operator != (const Mat4i& m) const; // M != N?
+    bool         operator <  (const Mat4i& a) const; // All m_ij <  a_ij?
+    bool         operator >  (const Mat4i& a) const; // All m_ij >  a_ij?
+    bool         operator <= (const Mat4i& a) const; // All m_ij <= a_ij?
+    bool         operator >= (const Mat4i& a) const; // All m_ij >= a_ij?
 
     // Arithmetic operators
     Mat4i        operator + (const Mat4i& m) const;  // M + N
@@ -2472,10 +2657,20 @@ public:
     Mat3i        AsMat3() const;
 
     // Data
+#ifdef VL_ANON_STRUCT_POD
     Vec4i x;
     Vec4i y;
     Vec4i z;
     Vec4i w;
+#else
+    union
+    {
+        int  elt[16];
+        Vec4i row[4];
+        struct { Vec4i x; Vec4i y; Vec4i z; Vec4i w; };
+        struct { Vec4i r; Vec4i g; Vec4i b; Vec4i a; };
+    };
+#endif
 };
 
 
@@ -2486,8 +2681,11 @@ Vec4i  operator *  (const Mat4i& m, const Vec4i& v);  // m * v
 Vec4i  operator *  (const Vec4i& v, const Mat4i& m);  // v * m
 Mat4i  operator *  (const int   s, const Mat4i& m);  // s * m
 
-Vec4i  row(const Mat4i& m, int i);             // Return row i of 'm' (same as m[i])
-Vec4i  col(const Mat4i& m, int j);             // Return column i of 'm'
+Vec4i  col(const Mat4i& m, int j);                // Return column i of 'm'
+Vec4i  row(const Mat4i& m, int i);                // Return row i of 'm' (same as m[i])
+
+void   set_col(Mat4i& m, int j, const Vec4i& v);  // Set column i of 'm'
+void   set_row(Mat4i& m, int i, const Vec4i& v);  // Set row i of 'm' (same as m[i] = v)
 
 Mat4i  trans(const Mat4i& m);                  // Transpose
 int   trace(const Mat4i& m);                  // Trace
@@ -2498,12 +2696,6 @@ Mat4i  inv  (const Mat4i& m);                  // Inverse
 #endif
 Mat4i  abs  (const Mat4i& m);                  // abs(m_ij)
 Mat4i  oprod(const Vec4i& a, const Vec4i& b);  // Outer product
-
-// The xform functions help avoid dependence on whether row or column
-// vectors are used to represent points and vectors.
-Vec4i  xform(const Mat4i& m, const Vec4i& v);  // Transform of v by m
-Vec3i  xform(const Mat4i& m, const Vec3i& v);  // Hom. xform of v by m
-Mat4i  xform(const Mat4i& m, const Mat4i& n);  // Xform v -> m(n(v))
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -2528,11 +2720,6 @@ inline Mat4i::Mat4i(const Mat4i& m) :
 {
 }
 
-inline Mat4i::Mat4i(Vec4i d)
-{
-    MakeDiag(d);
-}
-
 inline Mat4i::Mat4i(VLDiag k)
 {
     MakeDiag(int(k));
@@ -2543,57 +2730,71 @@ inline Mat4i::Mat4i(VLBlock k)
     MakeBlock(int(k));
 }
 
-inline Mat4i::Mat4i(const int m[16])
+inline Mat4i::Mat4i(Vec4i d)
 {
-    int* elts = (int*) this;
+    MakeDiag(d);
+}
+
+inline Mat4i::Mat4i(const int ma[16])
+{
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 16; i++)
-        *elts++ = *m++;
+        elt[i] = ma[i];
 }
 
 template<class T, class U> inline Mat4i::Mat4i(const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat4) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat4) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 }
 
 inline Vec4i& Mat4i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 4, "(Mat4::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i];
 }
 
 inline const Vec4i& Mat4i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 4, "(Mat4::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i];
 }
 
 inline int& Mat4i::operator () (int i, int j)
 {
-    VL_RANGE_MSG(i, 0, 4, "(Mat2::(i,j)) index out of range");
-    VL_RANGE_MSG(j, 0, 4, "(Mat2::(i,j)) index out of range");
+    VL_RANGE_MSG(i, 0, 4, "(Mat4::(i,j)) index out of range");
+    VL_RANGE_MSG(j, 0, 4, "(Mat4::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i][j];
 }
 
 inline int Mat4i::operator () (int i, int j) const
 {
-    VL_RANGE_MSG(i, 0, 4, "(Mat2::(i,j)) index out of range");
-    VL_RANGE_MSG(j, 0, 4, "(Mat2::(i,j)) index out of range");
+    VL_RANGE_MSG(i, 0, 4, "(Mat4::(i,j)) index out of range");
+    VL_RANGE_MSG(j, 0, 4, "(Mat4::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i][j];
 }
 
 inline int* Mat4i::Ref()
 {
-    return &x.x;
+    VL_ASP_DECL(Elt* elt = &x.x);
+    return elt;
 }
 
 inline const int* Mat4i::Ref() const
 {
-    return &x.x;
+    VL_ASP_DECL(const Elt* elt = &x.x);
+    return elt;
 }
 
 inline Mat4i& Mat4i::operator = (VLDiag k)
@@ -2610,10 +2811,11 @@ inline Mat4i& Mat4i::operator = (VLBlock k)
 
 template<class T, class U> inline Mat4i& Mat4i::operator = (const T& m)
 {
-    VL_ASSERT_MSG(Rows() == m.Rows() || m.Rows() == VL_REPEAT, "(Mat4::=) Matrix rows don't match");
+    VL_ASSERT_MSG(kMDim == m.Rows() || m.Rows() == VL_REPEAT, "(Mat4::=) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 
     return *this;
 }
@@ -2628,16 +2830,28 @@ inline Mat4i operator * (int s, const Mat4i& m)
     return m * s;
 }
 
-inline Vec4i row(const Mat4i& m, int i)
-{
-    VL_INDEX(i, 4);
-    return Vec4i(*(&m.x + i));
-}
-
 inline Vec4i col(const Mat4i& m, int j)
 {
     VL_INDEX(j, 4);
     return Vec4i(m.x[j], m.y[j], m.z[j], m.w[j]);
+}
+
+inline Vec4i row(const Mat4i& m, int i)
+{
+    VL_INDEX(i, 4);
+    return m[i];
+}
+
+inline void set_col(Mat4i& m, int j, const Vec4i& v)
+{
+    VL_INDEX(j, 4);
+    m.x[j] = v.x; m.y[j] = v.y; m.z[j] = v.z; m.w[j] = v.w;
+}
+
+inline void set_row(Mat4i& m, int i, const Vec4i& v)
+{
+    VL_INDEX(i, 4);
+    m[i] = v;
 }
 
 #endif
@@ -2704,8 +2918,6 @@ inline const Vec4i reverse(const Vec4i& v) { return Vec4i(v.w, v.z, v.y, v.x); }
 #endif
 
 #include <stdio.h>
-
-#include <string.h>
 
 #ifndef VL_PRINT_BASE_H
 #define VL_PRINT_BASE_H
@@ -2878,6 +3090,16 @@ inline int sn_adv(char*& str, size_t& size, int chars)
 
 #if VL_CXX_11
 
+// Compilers can't check the fmt rather than call site...
+#ifdef __GNUC__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-security"
+#endif
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wformat-security"
+#endif
+
 template<class... Args> inline int snprintf_adv(char*& str, size_t& size, const char* fmt, Args... args)
 {
     int chars = snprintf(str, size, fmt, args...);
@@ -2901,10 +3123,10 @@ template<class S, class... Args> S& ssprintf(S& str, const char* fmt, Args... ar
 {
     size_t size = str.capacity();
     str.resize(size);
-    int chars = snprintf(str.data(), size + 1, fmt, args...);
+    int chars = snprintf((char*) str.data(), size + 1, fmt, args...);
     str.resize(chars);
     if (chars >= size)
-        snprintf(str.data(), chars + 1, fmt, args...);
+        snprintf((char*) str.data(), chars + 1, fmt, args...);
     return str;
 }
 
@@ -2914,10 +3136,10 @@ template<class S, class... Args> S& ssprintf_adv(S& str, size_t& cursor, const c
     VL_ASSERT(cursor <= size);
 
     str.resize(size);
-    int chars = snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
+    int chars = snprintf((char*) str.data() + cursor, size + 1 - cursor, fmt, args...);
     str.resize(cursor + chars);
     if (cursor + chars >= size)
-        snprintf(str.data() + cursor, chars + 1, fmt, args...);
+        snprintf((char*) str.data() + cursor, chars + 1, fmt, args...);
     cursor += chars;
     return str;
 }
@@ -2932,10 +3154,10 @@ template<class S, class... Args> S& vl_ssprintf(S& str, const char* fmt, Args...
 {
     size_t size = str.capacity();
     str.resize(size);
-    int chars = vl_snprintf(str.data(), size + 1, fmt, args...);
+    int chars = vl_snprintf((char*) str.data(), size + 1, fmt, args...);
     str.resize(chars);
     if (chars >= size)
-        vl_snprintf(str.data(), chars + 1, fmt, args...);
+        vl_snprintf((char*) str.data(), chars + 1, fmt, args...);
     return str;
 }
 
@@ -2945,10 +3167,10 @@ template<class S, class... Args> inline S& vl_ssprintf_adv(S& str, size_t& curso
     VL_ASSERT(cursor <= size);
 
     str.resize(size);
-    int chars = vl_snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
+    int chars = vl_snprintf((char*) str.data() + cursor, size + 1 - cursor, fmt, args...);
     str.resize(cursor + chars);
     if (cursor + chars >= size)
-        vl_snprintf(str.data() + cursor, chars + 1, fmt, args...);
+        vl_snprintf((char*) str.data() + cursor, chars + 1, fmt, args...);
     cursor += chars;
     return str;
 }
@@ -2968,6 +3190,13 @@ template<class... Args> int vl_print(Args... args)
 {
     return vl_fprint(stdout, args...);
 }
+
+#ifdef __GNUC__
+#pragma GCC diagnostic pop
+#endif
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
 
 #endif
 

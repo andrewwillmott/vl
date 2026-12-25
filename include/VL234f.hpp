@@ -12,7 +12,7 @@
 #define VL234f_H
 
 #define VL_V_ELT float
-#define VL_V_SUFF(X) X ## f
+#define VL_VS(X) X ## f
 
 #include "VL/Begin.hpp"
 

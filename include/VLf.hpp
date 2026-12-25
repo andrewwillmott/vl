@@ -12,7 +12,7 @@
 #define VLf_H
 
 #define VL_V_ELT float
-#define VL_V_SUFF(X) X ## f
+#define VL_VS(X) X ## f
 
 #include "VL/Begin.hpp"
 
@@ -28,7 +28,7 @@
     #include "VL/Mat2.hpp"
     #include "VL/Mat3.hpp"
     #include "VL/Mat4.hpp"
-    
+
     #include "VL/Quat.hpp"
     #include "VL/Transform.hpp"
 

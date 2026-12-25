@@ -8,7 +8,16 @@
 #define VL234i_H
 
 #include <cmath>
-// Default definitions
+/*
+    File:       Defs.hpp
+
+    Function:   Various top-level definitions for VL.
+
+    Copyright:  Andrew Willmott
+*/
+
+#ifndef VL_DEFS_H
+#define VL_DEFS_H
 
 #ifdef VL_NS
     #define VL_NS_BEGIN namespace VL_NS {
@@ -18,6 +27,7 @@
     #define VL_NS_END
 #endif
 
+// Used to allow repeated elements with a stride of zero -- see repeat()
 #define VL_REPEAT 0x7FFFFFFF
 
 #define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
@@ -60,6 +70,53 @@
     #define VL_CXX_11 __cplusplus >= 201103L
 #endif
 
+// GCC anon struct workaround
+
+#if defined(__GNUC__) && !defined(__clang__)
+    // When gcc added c++11-style non-POD support in unions, they forgot(?)
+    // to extend it to anon structs. Still the case as of gcc 16.
+    #define VL_ANON_STRUCT_POD
+#endif
+
+#ifdef VL_ANON_STRUCT_POD
+    #define VL_ASP_DECL(X) X
+#else
+    #define VL_ASP_DECL(X)
+#endif
+
+// Shared typedefs and compile constraints on assign/construct interop
+
+// These declare class types and optionally compile-time dimension.
+#define VL_VEC_TYPE(ELT, N) const static int kVDim = N; typedef ELT Elt;
+#define VL_MAT_TYPE(VEC, N) const static int kMDim = N; typedef VEC::Elt Elt; typedef VEC Vec;
+#define VL_VOL_TYPE(MAT, N) const static int kLDim = N; typedef MAT::Elt Elt; typedef MAT::Vec Vec; typedef MAT Mat;
+
+#define VL_VECN_TYPE(ELT) VL_VEC_TYPE(ELT, 0);  // 0 means dimension only known at run-time
+#define VL_MATN_TYPE(VEC) VL_MAT_TYPE(VEC, 0);
+#define VL_VOLN_TYPE(MAT) VL_VOL_TYPE(MAT, 0);
+
+// Template SFINAE machinery for checking if dimensions match. Ensures that
+// dimension mismatches are caught at compile time where possible, even
+// when element types are different.
+template<int NA, int NB> struct VLDim { typedef void NoMatch;};
+template<int N> struct VLDim<N, N> { typedef void RTMatch; typedef void CTMatch; };
+template<int N> struct VLDim<N, 0> { typedef void RTMatch; };
+template<int N> struct VLDim<0, N> { typedef void RTMatch; };
+template<>      struct VLDim<0, 0> { typedef void RTMatch; };
+
+// Codify this so it's easier to change in one place. We allow a template with
+// these tags to be enabled as long as there's no mismatch detectable at compile
+// time. This same check also rules out different entity types. (No assigning
+// vectors to matrices etc.)
+#define VL_V_DIM class U = typename VLDim<kVDim, T::kVDim>::RTMatch
+#define VL_M_DIM class U = typename VLDim<kMDim, T::kMDim>::RTMatch
+#define VL_L_DIM class U = typename VLDim<kLDim, T::kLDim>::RTMatch
+
+#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
+#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
+
+#endif
+
 #ifndef VL_CONSTANTS_H
 #define VL_CONSTANTS_H
 
@@ -67,7 +124,7 @@
 
 enum    VLDiag       { vl_I = 1, vl_minus_I = -1, vl_nI = -1 };
 enum    VLBlock      { vl_zero = 0, vl_one = 1, vl_minus_one = -1, vl_0 = 0, vl_1 = 1, vl_n1 = -1 };
-enum    VLAxis       { vl_x, vl_y, vl_z, vl_w };
+enum    VLAxis       { vl_x, vl_y, vl_z, vl_w                        , vl_px = 0, vl_py, vl_pz, vl_pw };
 enum    VLMinusAxis  { vl_minus_x, vl_minus_y, vl_minus_z, vl_minus_w, vl_nx = 0, vl_ny, vl_nz, vl_nw };
 
 typedef VLAxis      vl_axis;        // e.g., Vecf(10, vl_axis(4)), Vec3f(vl_axis(i))
@@ -91,12 +148,6 @@ const double vl_huge = vld_huge;
 const float  vlf_eps = 1.19209290E-07F;
 const double vld_eps = 2.2204460492503131e-016;
 
-struct VLVecType { typedef void IsVec; typedef int Elt; };
-struct VLMatType { typedef void IsMat; typedef int Elt; };
-struct VLVolType { typedef void IsVol; typedef int Elt; };
-
-#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
-#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
 #define VL_CS(NAME) VL_PREFIX(vli, NAME)
 
 #endif
@@ -216,9 +267,11 @@ template<class T> inline T vl_clamp_upper(T x, T max)
 // --- Vec2 Class -------------------------------------------------------------
 
 
-class Vec2i : public VLVecType
+class Vec2i
 {
 public:
+    VL_VEC_TYPE(int, 2);
+
     // Constructors
     Vec2i();
     Vec2i(int x, int y);                 // (x, y)
@@ -231,7 +284,7 @@ public:
     explicit Vec2i(int s);
     explicit Vec2i(const int v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec2i(const T& v);
+    template<class T, VL_V_DIM> explicit Vec2i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 2; };   // Element count
@@ -248,7 +301,7 @@ public:
     Vec2i&       operator =  (VLAxis k);
     Vec2i&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec2i& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec2i& operator = (const T& v);
 
     Vec2i&       operator += (const Vec2i& a);
     Vec2i&       operator -= (const Vec2i& a);
@@ -260,10 +313,10 @@ public:
     // Comparison operators
     bool         operator == (const Vec2i& a) const; // v == a?
     bool         operator != (const Vec2i& a) const; // v != a?
-    bool         operator <  (const Vec2i& a) const; // All v.i <  a.i?
-    bool         operator >  (const Vec2i& a) const; // All v.i >  a.i?
-    bool         operator <= (const Vec2i& a) const; // All v.i <= a.i?
-    bool         operator >= (const Vec2i& a) const; // All v.i >= a.i?
+    bool         operator <  (const Vec2i& a) const; // All v_i <  a_i?
+    bool         operator >  (const Vec2i& a) const; // All v_i >  a_i?
+    bool         operator <= (const Vec2i& a) const; // All v_i <= a_i?
+    bool         operator >= (const Vec2i& a) const; // All v_i >= a_i?
 
     // Arithmetic operators
     Vec2i        operator + (const Vec2i& a) const;  // v + a
@@ -281,8 +334,13 @@ public:
     Vec2i&       MakeBlock(int k = vl_one);         // All-k vector
 
     // Data
-    int  x;
-    int  y;
+    union
+    {
+        int elts[2];
+        struct { int x, y; };
+        struct { int u, v; };
+        struct { int r, g; };
+    };
 };
 
 
@@ -300,6 +358,7 @@ Vec2i norm_safe(const Vec2i& v);                 // v / || v ||, handles || v ||
 Vec2i inv      (const Vec2i& v);                 // inverse: 1 / v
 #endif
 Vec2i abs      (const Vec2i& v);                 // abs(v_i)
+int  sum      (const Vec2i& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -333,32 +392,32 @@ inline Vec2i::Vec2i(const int v[]) :
 
 template<class T, class U> inline Vec2i::Vec2i(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 }
 
 inline int& Vec2i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const int& Vec2i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline int* Vec2i::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const int* Vec2i::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec2i& Vec2i::operator = (const Vec2i& v)
@@ -371,9 +430,9 @@ inline Vec2i& Vec2i::operator = (const Vec2i& v)
 
 template<class T, class U> inline Vec2i& Vec2i::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 
     return *this;
@@ -555,6 +614,11 @@ inline Vec2i abs(const Vec2i& v)
     return Vec2i(abs(v.x), abs(v.y));
 }
 
+inline int sum(const Vec2i& v)
+{
+    return v.x + v.y;
+}
+
 inline Vec2i& Vec2i::MakeUnit(int i, int k)
 {
     if (i == 0)
@@ -655,9 +719,11 @@ inline bool Vec2i::operator >= (const Vec2i& a) const
 
 class Vec2i;
 
-class Vec3i : public VLVecType
+class Vec3i
 {
 public:
+    VL_VEC_TYPE(int, 3);
+
     // Constructors
     Vec3i();
     Vec3i(int x, int y, int z);         // [x, y, z]
@@ -671,7 +737,7 @@ public:
     explicit Vec3i(int s);
     explicit Vec3i(const int v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec3i(const T& v);
+    template<class T, VL_V_DIM> explicit Vec3i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 3; };   // Element count
@@ -688,7 +754,7 @@ public:
     Vec3i&       operator =  (VLAxis k);
     Vec3i&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec3i& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec3i& operator = (const T& v);
 
     Vec3i&       operator += (const Vec3i& a);
     Vec3i&       operator -= (const Vec3i& a);
@@ -701,6 +767,8 @@ public:
     bool         operator == (const Vec3i& a) const; // v == a?
     bool         operator != (const Vec3i& a) const; // v != a?
     bool         operator <  (const Vec3i& a) const; // All v.i <  a.i?
+    bool         operator >  (const Vec3i& a) const; // All v.i >  a.i?
+    bool         operator <= (const Vec3i& a) const; // All v.i <= a.i?
     bool         operator >= (const Vec3i& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -723,9 +791,22 @@ public:
     const Vec2i& AsVec2() const;
 
     // Data
-    int x;
-    int y;
-    int z;
+    union
+    {
+        int elts[3];
+        struct { int x, y, z; };
+        struct { int u, v, s; };
+        struct { int r, g, b; };
+    #ifdef VL_ANON_STRUCT_POD
+        Vec2i xy;
+        Vec2i rg;
+        Vec2i uv;
+    #else
+        struct { Vec2i xy; int _w; }; struct { int _x; Vec2i yz; };
+        struct { Vec2i rg; int _b; }; struct { int _r; Vec2i gb; };
+        struct { Vec2i uv; int _s; }; struct { int _u; Vec2i vs; };
+    #endif
+    };
 };
 
 
@@ -747,6 +828,7 @@ Vec3i inv      (const Vec3i& v);                 // inverse: 1 / v
 Vec2i proj     (const Vec3i& v);                 // homogeneous projection
 #endif
 Vec3i abs      (const Vec3i& v);                 // abs(v_i)
+int  sum      (const Vec3i& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -768,11 +850,28 @@ inline Vec3i::Vec3i(const Vec3i& v)  :
     z(v.z)
 {}
 
-inline Vec3i::Vec3i(const Vec2i& v, int z_in) :
+inline Vec3i::Vec3i(const Vec2i& v, int zIn) :
     x(v.x),
     y(v.y),
-    z(z_in)
+    z(zIn)
 {}
+
+inline Vec3i::Vec3i(VLBlock k) :
+    x(int(k)),
+    y(int(k)),
+    z(int(k))
+{
+}
+
+inline Vec3i::Vec3i(VLAxis a, int s)
+{
+    MakeUnit(a, s);
+}
+
+inline Vec3i::Vec3i(VLMinusAxis a, int s)
+{
+    MakeUnit(a, -s);
+}
 
 inline Vec3i::Vec3i(int s) :
     x(s),
@@ -788,32 +887,32 @@ inline Vec3i::Vec3i(const int v[]) :
 
 template<class T, class U> inline Vec3i::Vec3i(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 }
 
 inline int& Vec3i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const int& Vec3i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline int* Vec3i::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const int* Vec3i::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec3i& Vec3i::operator = (const Vec3i& v)
@@ -827,9 +926,9 @@ inline Vec3i& Vec3i::operator = (const Vec3i& v)
 
 template<class T, class U> inline Vec3i& Vec3i::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 
     return *this;
@@ -1006,23 +1105,6 @@ inline Vec3i& Vec3i::MakeBlock(int k)
 }
 
 
-inline Vec3i::Vec3i(VLBlock k) :
-    x(int(k)),
-    y(int(k)),
-    z(int(k))
-{
-}
-
-inline Vec3i::Vec3i(VLAxis a, int s)
-{
-    MakeUnit(a, s);
-}
-
-inline Vec3i::Vec3i(VLMinusAxis a, int s)
-{
-    MakeUnit(a, -s);
-}
-
 inline Vec3i& Vec3i::operator = (VLBlock k)
 {
     MakeBlock(int(k));
@@ -1056,6 +1138,16 @@ inline bool Vec3i::operator < (const Vec3i& a) const
     return x < a.x && y < a.y && z < a.z;
 }
 
+inline bool Vec3i::operator > (const Vec3i& a) const
+{
+    return x > a.x && y > a.y && z > a.z;
+}
+
+inline bool Vec3i::operator <= (const Vec3i& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z;
+}
+
 inline bool Vec3i::operator >= (const Vec3i& a) const
 {
     return x >= a.x && y >= a.y && z >= a.z;
@@ -1063,14 +1155,13 @@ inline bool Vec3i::operator >= (const Vec3i& a) const
 
 inline Vec2i& Vec3i::AsVec2()
 {
-    return (Vec2i&) *this;
+    return xy;
 }
 
 inline const Vec2i& Vec3i::AsVec2() const
 {
-    return (const Vec2i&) *this;
+    return xy;
 }
-
 
 inline int dot(const Vec3i& a, const Vec3i& b)
 {
@@ -1142,6 +1233,11 @@ inline Vec3i abs(const Vec3i& v)
     return Vec3i(abs(v.x), abs(v.y), abs(v.z));
 }
 
+inline int sum(const Vec3i& v)
+{
+    return v.x + v.y + v.z;
+}
+
 #endif
 
 #ifndef VLI_VEC4_H
@@ -1154,9 +1250,11 @@ inline Vec3i abs(const Vec3i& v)
 class Vec2i;
 class Vec3i;
 
-class Vec4i : public VLVecType
+class Vec4i
 {
 public:
+    VL_VEC_TYPE(int, 4);
+
     // Constructors
     Vec4i();
     Vec4i(int x, int y, int z, int w);      // [x, y, z, w]
@@ -1170,7 +1268,7 @@ public:
     explicit Vec4i(int s);
     explicit Vec4i(const int v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec4i(const T& v);
+    template<class T, VL_V_DIM> explicit Vec4i(const T& v);
 
     // Accessor functions
     int          Elts() const { return 4; };   // Element count
@@ -1187,7 +1285,7 @@ public:
     Vec4i&       operator =  (VLAxis k);
     Vec4i&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec4i& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec4i& operator = (const T& v);
 
     Vec4i&       operator += (const Vec4i& a);
     Vec4i&       operator -= (const Vec4i& a);
@@ -1200,6 +1298,8 @@ public:
     bool         operator == (const Vec4i& a) const; // v == a ?
     bool         operator != (const Vec4i& a) const; // v != a ?
     bool         operator <  (const Vec4i& a) const; // All v.i <  a.i?
+    bool         operator >  (const Vec4i& a) const; // All v.i >  a.i?
+    bool         operator <= (const Vec4i& a) const; // All v.i <= a.i?
     bool         operator >= (const Vec4i& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -1224,10 +1324,22 @@ public:
     const Vec3i& AsVec3() const;
 
     // Data
-    int x;
-    int y;
-    int z;
-    int w;
+    union
+    {
+        int elts[4];
+        struct { int x, y, z, w; };
+        struct { int r, g, b, a; };
+        struct { int u, v, s, t; };
+    #ifdef VL_ANON_STRUCT_POD
+        Vec2i xy; Vec3i xyz;
+        Vec2i rg; Vec3i rgb;
+        Vec2i uv; Vec3i uvs;
+    #else
+        struct { Vec3i xyz; int _w; }; struct { int _x; Vec3i yzw; }; struct { Vec2i xy; Vec2i zw; }; struct { int _x1; Vec2i yz; int _w1; };
+        struct { Vec3i rgb; int _a; }; struct { int _r; Vec3i gba; }; struct { Vec2i rg; Vec2i ba; }; struct { int _r1; Vec2i gb; int _a1; };
+        struct { Vec3i uvs; int _t; }; struct { int _u; Vec3i vst; }; struct { Vec2i uv; Vec2i st; }; struct { int _u1; Vec2i vs; int _t1; };
+    #endif
+    };
 };
 
 
@@ -1246,6 +1358,7 @@ Vec4i inv      (const Vec4i& v);              // inverse: 1 / v
 Vec3i proj     (const Vec4i& v);              // hom. projection
 #endif
 Vec4i abs      (const Vec4i& v);              // abs(v_i)
+int  sum      (const Vec4i& v);              // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -1269,12 +1382,27 @@ inline Vec4i::Vec4i(const Vec4i& v) :
     w(v.w)
 {}
 
-inline Vec4i::Vec4i(const Vec3i& v, int w_in) :
+inline Vec4i::Vec4i(const Vec3i& v, int wIn) :
     x(v.x),
     y(v.y),
     z(v.z),
-    w(w_in)
+    w(wIn)
 {
+}
+
+inline Vec4i::Vec4i(VLBlock k)
+{
+    MakeBlock(int(k));
+}
+
+inline Vec4i::Vec4i(VLAxis k, int s)
+{
+    MakeUnit(k, s);
+}
+
+inline Vec4i::Vec4i(VLMinusAxis k, int s)
+{
+    MakeUnit(k, -s);
 }
 
 inline Vec4i::Vec4i(int s) :
@@ -1294,32 +1422,32 @@ inline Vec4i::Vec4i(const int v[]) :
 
 template<class T, class U> inline Vec4i::Vec4i(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim|| v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = int(v[i]);
 }
 
 inline int& Vec4i::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const int& Vec4i::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline int* Vec4i::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const int* Vec4i::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec4i& Vec4i::operator = (const Vec4i& v)
@@ -1334,10 +1462,10 @@ inline Vec4i& Vec4i::operator = (const Vec4i& v)
 
 template<class T, class U> inline Vec4i& Vec4i::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
-        (*this)[i] = Elt(v[i]);
+    for (int i = 0; i < kVDim; i++)
+        (*this)[i] = int(v[i]);
 
     return *this;
 }
@@ -1510,21 +1638,6 @@ inline Vec4i& Vec4i::MakeBlock(int k)
 }
 
 
-inline Vec4i::Vec4i(VLBlock k)
-{
-    MakeBlock(int(k));
-}
-
-inline Vec4i::Vec4i(VLAxis k, int s)
-{
-    MakeUnit(k, s);
-}
-
-inline Vec4i::Vec4i(VLMinusAxis k, int s)
-{
-    MakeUnit(k, -s);
-}
-
 inline Vec4i& Vec4i::operator = (VLBlock k)
 {
     MakeBlock(int(k));
@@ -1545,22 +1658,22 @@ inline Vec4i& Vec4i::operator = (VLMinusAxis k)
 
 inline Vec2i& Vec4i::AsVec2()
 {
-    return (Vec2i&) *this;
+    return xy;
 }
 
 inline const Vec2i& Vec4i::AsVec2() const
 {
-    return (const Vec2i&) *this;
+    return xy;
 }
 
 inline Vec3i& Vec4i::AsVec3()
 {
-    return (Vec3i&) *this;
+    return xyz;
 }
 
 inline const Vec3i& Vec4i::AsVec3() const
 {
-    return (const Vec3i&) *this;
+    return xyz;
 }
 
 
@@ -1601,6 +1714,11 @@ inline Vec4i inv(const Vec4i& v)
 inline Vec4i abs(const Vec4i& v)
 {
     return Vec4i(abs(v.x), abs(v.y), abs(v.z), abs(v.w));
+}
+
+inline int sum(const Vec4i& v)
+{
+    return v.x + v.y + v.z + v.w;
 }
 
 #endif

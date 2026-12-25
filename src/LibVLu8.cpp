@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 #define VL_V_ELT uint8_t
-#define VL_V_SUFF(X) X ## u8
+#define VL_VS(X) X ## u8
 #define VL_NO_REAL
 #define VL_PRINT_INT
 
@@ -34,12 +34,15 @@ inline uint8_t abs(uint8_t u) { return u; }  // avoid warnings
 #include "VL/Stream234.cpp"
 
 #include "VL/Vec.cpp"
+#include "VL/VecRef.cpp"
 #include "VL/VecSlice.cpp"
 
 #include "VL/Mat.cpp"
+#include "VL/MatRef.cpp"
 #include "VL/MatSlice.cpp"
 
 #include "VL/Vol.cpp"
+#include "VL/VolRef.cpp"
 #include "VL/VolSlice.cpp"
 
 #include "VL/Print.cpp"

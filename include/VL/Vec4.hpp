@@ -16,9 +16,11 @@
 class TVec2;
 class TVec3;
 
-class TVec4 : public VLVecType
+class TVec4
 {
 public:
+    VL_VEC_TYPE(TElt, 4);
+
     // Constructors
     TVec4();
     TVec4(TElt x, TElt y, TElt z, TElt w);      // [x, y, z, w]
@@ -32,7 +34,7 @@ public:
     explicit TVec4(TElt s);
     explicit TVec4(const TElt v[]);
 
-    template<class T, class U = typename T::IsVec> explicit TVec4(const T& v);
+    template<class T, VL_V_DIM> explicit TVec4(const T& v);
 
     // Accessor functions
     int          Elts() const { return 4; };   // Element count
@@ -49,7 +51,7 @@ public:
     TVec4&       operator =  (VLAxis k);
     TVec4&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> TVec4& operator = (const T& v);
+    template<class T, VL_V_DIM> TVec4& operator = (const T& v);
 
     TVec4&       operator += (const TVec4& a);
     TVec4&       operator -= (const TVec4& a);
@@ -62,6 +64,8 @@ public:
     bool         operator == (const TVec4& a) const; // v == a ?
     bool         operator != (const TVec4& a) const; // v != a ?
     bool         operator <  (const TVec4& a) const; // All v.i <  a.i?
+    bool         operator >  (const TVec4& a) const; // All v.i >  a.i?
+    bool         operator <= (const TVec4& a) const; // All v.i <= a.i?
     bool         operator >= (const TVec4& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -86,10 +90,22 @@ public:
     const TVec3& AsVec3() const;
 
     // Data
-    TElt x;
-    TElt y;
-    TElt z;
-    TElt w;
+    union
+    {
+        TElt elts[4];
+        struct { TElt x, y, z, w; };
+        struct { TElt r, g, b, a; };
+        struct { TElt u, v, s, t; };
+    #ifdef VL_ANON_STRUCT_POD
+        TVec2 xy; TVec3 xyz;
+        TVec2 rg; TVec3 rgb;
+        TVec2 uv; TVec3 uvs;
+    #else
+        struct { TVec3 xyz; TElt _w; }; struct { TElt _x; TVec3 yzw; }; struct { TVec2 xy; TVec2 zw; }; struct { TElt _x1; TVec2 yz; TElt _w1; };
+        struct { TVec3 rgb; TElt _a; }; struct { TElt _r; TVec3 gba; }; struct { TVec2 rg; TVec2 ba; }; struct { TElt _r1; TVec2 gb; TElt _a1; };
+        struct { TVec3 uvs; TElt _t; }; struct { TElt _u; TVec3 vst; }; struct { TVec2 uv; TVec2 st; }; struct { TElt _u1; TVec2 vs; TElt _t1; };
+    #endif
+    };
 };
 
 
@@ -108,6 +124,7 @@ TVec4 inv      (const TVec4& v);              // inverse: 1 / v
 TVec3 proj     (const TVec4& v);              // hom. projection
 #endif
 TVec4 abs      (const TVec4& v);              // abs(v_i)
+TElt  sum      (const TVec4& v);              // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -132,12 +149,27 @@ inline TVec4::TVec4(const TVec4& v) :
     w(v.w)
 {}
 
-inline TVec4::TVec4(const TVec3& v, TElt w_in) :
+inline TVec4::TVec4(const TVec3& v, TElt wIn) :
     x(v.x),
     y(v.y),
     z(v.z),
-    w(w_in)
+    w(wIn)
 {
+}
+
+inline TVec4::TVec4(VLBlock k)
+{
+    MakeBlock(TElt(k));
+}
+
+inline TVec4::TVec4(VLAxis k, TElt s)
+{
+    MakeUnit(k, s);
+}
+
+inline TVec4::TVec4(VLMinusAxis k, TElt s)
+{
+    MakeUnit(k, -s);
 }
 
 inline TVec4::TVec4(TElt s) :
@@ -157,32 +189,32 @@ inline TVec4::TVec4(const TElt v[]) :
 
 template<class T, class U> inline TVec4::TVec4(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim|| v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = TElt(v[i]);
 }
 
 inline TElt& TVec4::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const TElt& TVec4::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline TElt* TVec4::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const TElt* TVec4::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline TVec4& TVec4::operator = (const TVec4& v)
@@ -197,10 +229,10 @@ inline TVec4& TVec4::operator = (const TVec4& v)
 
 template<class T, class U> inline TVec4& TVec4::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
-        (*this)[i] = Elt(v[i]);
+    for (int i = 0; i < kVDim; i++)
+        (*this)[i] = TElt(v[i]);
 
     return *this;
 }
@@ -373,21 +405,6 @@ inline TVec4& TVec4::MakeBlock(TElt k)
 }
 
 
-inline TVec4::TVec4(VLBlock k)
-{
-    MakeBlock(TElt(k));
-}
-
-inline TVec4::TVec4(VLAxis k, TElt s)
-{
-    MakeUnit(k, s);
-}
-
-inline TVec4::TVec4(VLMinusAxis k, TElt s)
-{
-    MakeUnit(k, -s);
-}
-
 inline TVec4& TVec4::operator = (VLBlock k)
 {
     MakeBlock(TElt(k));
@@ -408,22 +425,22 @@ inline TVec4& TVec4::operator = (VLMinusAxis k)
 
 inline TVec2& TVec4::AsVec2()
 {
-    return (TVec2&) *this;
+    return xy;
 }
 
 inline const TVec2& TVec4::AsVec2() const
 {
-    return (const TVec2&) *this;
+    return xy;
 }
 
 inline TVec3& TVec4::AsVec3()
 {
-    return (TVec3&) *this;
+    return xyz;
 }
 
 inline const TVec3& TVec4::AsVec3() const
 {
-    return (const TVec3&) *this;
+    return xyz;
 }
 
 
@@ -464,6 +481,11 @@ inline TVec4 inv(const TVec4& v)
 inline TVec4 abs(const TVec4& v)
 {
     return TVec4(abs(v.x), abs(v.y), abs(v.z), abs(v.w));
+}
+
+inline TElt sum(const TVec4& v)
+{
+    return v.x + v.y + v.z + v.w;
 }
 
 #endif

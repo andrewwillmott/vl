@@ -15,9 +15,11 @@
 
 class TVec2;
 
-class TVec3 : public VLVecType
+class TVec3
 {
 public:
+    VL_VEC_TYPE(TElt, 3);
+
     // Constructors
     TVec3();
     TVec3(TElt x, TElt y, TElt z);         // [x, y, z]
@@ -31,7 +33,7 @@ public:
     explicit TVec3(TElt s);
     explicit TVec3(const TElt v[]);
 
-    template<class T, class U = typename T::IsVec> explicit TVec3(const T& v);
+    template<class T, VL_V_DIM> explicit TVec3(const T& v);
 
     // Accessor functions
     int          Elts() const { return 3; };   // Element count
@@ -48,7 +50,7 @@ public:
     TVec3&       operator =  (VLAxis k);
     TVec3&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> TVec3& operator = (const T& v);
+    template<class T, VL_V_DIM> TVec3& operator = (const T& v);
 
     TVec3&       operator += (const TVec3& a);
     TVec3&       operator -= (const TVec3& a);
@@ -61,6 +63,8 @@ public:
     bool         operator == (const TVec3& a) const; // v == a?
     bool         operator != (const TVec3& a) const; // v != a?
     bool         operator <  (const TVec3& a) const; // All v.i <  a.i?
+    bool         operator >  (const TVec3& a) const; // All v.i >  a.i?
+    bool         operator <= (const TVec3& a) const; // All v.i <= a.i?
     bool         operator >= (const TVec3& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -83,9 +87,22 @@ public:
     const TVec2& AsVec2() const;
 
     // Data
-    TElt x;
-    TElt y;
-    TElt z;
+    union
+    {
+        TElt elts[3];
+        struct { TElt x, y, z; };
+        struct { TElt u, v, s; };
+        struct { TElt r, g, b; };
+    #ifdef VL_ANON_STRUCT_POD
+        TVec2 xy;
+        TVec2 rg;
+        TVec2 uv;
+    #else
+        struct { TVec2 xy; TElt _w; }; struct { TElt _x; TVec2 yz; };
+        struct { TVec2 rg; TElt _b; }; struct { TElt _r; TVec2 gb; };
+        struct { TVec2 uv; TElt _s; }; struct { TElt _u; TVec2 vs; };
+    #endif
+    };
 };
 
 
@@ -107,6 +124,7 @@ TVec3 inv      (const TVec3& v);                 // inverse: 1 / v
 TVec2 proj     (const TVec3& v);                 // homogeneous projection
 #endif
 TVec3 abs      (const TVec3& v);                 // abs(v_i)
+TElt  sum      (const TVec3& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -129,11 +147,28 @@ inline TVec3::TVec3(const TVec3& v)  :
     z(v.z)
 {}
 
-inline TVec3::TVec3(const TVec2& v, TElt z_in) :
+inline TVec3::TVec3(const TVec2& v, TElt zIn) :
     x(v.x),
     y(v.y),
-    z(z_in)
+    z(zIn)
 {}
+
+inline TVec3::TVec3(VLBlock k) :
+    x(TElt(k)),
+    y(TElt(k)),
+    z(TElt(k))
+{
+}
+
+inline TVec3::TVec3(VLAxis a, TElt s)
+{
+    MakeUnit(a, s);
+}
+
+inline TVec3::TVec3(VLMinusAxis a, TElt s)
+{
+    MakeUnit(a, -s);
+}
 
 inline TVec3::TVec3(TElt s) :
     x(s),
@@ -149,32 +184,32 @@ inline TVec3::TVec3(const TElt v[]) :
 
 template<class T, class U> inline TVec3::TVec3(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = TElt(v[i]);
 }
 
 inline TElt& TVec3::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const TElt& TVec3::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline TElt* TVec3::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const TElt* TVec3::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline TVec3& TVec3::operator = (const TVec3& v)
@@ -188,9 +223,9 @@ inline TVec3& TVec3::operator = (const TVec3& v)
 
 template<class T, class U> inline TVec3& TVec3::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = TElt(v[i]);
 
     return *this;
@@ -367,23 +402,6 @@ inline TVec3& TVec3::MakeBlock(TElt k)
 }
 
 
-inline TVec3::TVec3(VLBlock k) :
-    x(TElt(k)),
-    y(TElt(k)),
-    z(TElt(k))
-{
-}
-
-inline TVec3::TVec3(VLAxis a, TElt s)
-{
-    MakeUnit(a, s);
-}
-
-inline TVec3::TVec3(VLMinusAxis a, TElt s)
-{
-    MakeUnit(a, -s);
-}
-
 inline TVec3& TVec3::operator = (VLBlock k)
 {
     MakeBlock(TElt(k));
@@ -417,6 +435,16 @@ inline bool TVec3::operator < (const TVec3& a) const
     return x < a.x && y < a.y && z < a.z;
 }
 
+inline bool TVec3::operator > (const TVec3& a) const
+{
+    return x > a.x && y > a.y && z > a.z;
+}
+
+inline bool TVec3::operator <= (const TVec3& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z;
+}
+
 inline bool TVec3::operator >= (const TVec3& a) const
 {
     return x >= a.x && y >= a.y && z >= a.z;
@@ -424,14 +452,13 @@ inline bool TVec3::operator >= (const TVec3& a) const
 
 inline TVec2& TVec3::AsVec2()
 {
-    return (TVec2&) *this;
+    return xy;
 }
 
 inline const TVec2& TVec3::AsVec2() const
 {
-    return (const TVec2&) *this;
+    return xy;
 }
-
 
 inline TElt dot(const TVec3& a, const TVec3& b)
 {
@@ -501,6 +528,11 @@ inline TVec2 proj(const TVec3& v)
 inline TVec3 abs(const TVec3& v)
 {
     return TVec3(abs(v.x), abs(v.y), abs(v.z));
+}
+
+inline TElt sum(const TVec3& v)
+{
+    return v.x + v.y + v.z;
 }
 
 #endif

@@ -64,10 +64,11 @@ VL_NS_END
 // #undef VL_CONSTANTS_H
 #undef VL_FACTOR_H
 #undef VL_MAT_H
+#undef VL_MAT_REF_H
+#undef VL_MAT_SLICE_H
 #undef VL_MAT2_H
 #undef VL_MAT3_H
 #undef VL_MAT4_H
-#undef VL_MAT_SLICE_H
 //#undef VL_MATH_H
 #undef VL_OPS_H
 #undef VL_PRINT_H
@@ -80,17 +81,19 @@ VL_NS_END
 #undef VL_SWIZZLE_H
 #undef VL_TRANSFORM_H
 #undef VL_VEC_H
+#undef VL_VEC_REF_H
+#undef VL_VEC_SLICE_H
 #undef VL_VEC2_H
 #undef VL_VEC3_H
 #undef VL_VEC4_H
-#undef VL_VEC_SLICE_H
 #undef VL_VOL_H
+#undef VL_VOL_REF_H
 #undef VL_VOL_SLICE_H
 
 #undef VL_V_ELT
 #undef VL_M_ELT
-#undef VL_V_SUFF
-#undef VL_M_SUFF
+#undef VL_VS
+#undef VL_MS
 
 #undef VL_OPS
 #undef VL_OPS_INTEROP1

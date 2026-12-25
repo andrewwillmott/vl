@@ -1,7 +1,9 @@
 #include "VLi.hpp"
 #include "VLf.hpp"
 
-using namespace std;
+using std::cout;
+using std::endl;
+using std::ostream;
 
 void Test2DStuff()
 {

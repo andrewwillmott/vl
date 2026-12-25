@@ -11,16 +11,31 @@
 // We must #ifndef all calls that don't mix TMat + TVec with VL_MIXED
 
 #ifndef VL_MIXED
-TMElt QRFactorization(TRefMat A, TMat& Q, TMat& R)
+
+TMElt QRFactorization(const TMat& A, TMat& Q, TMat& R)
 // Factor A into an orthogonal matrix Q and an upper-triangular matrix R.
 // Destroys A.
 {
     VL_ASSERT_MSG(A.Rows() >= A.Cols(), "matrix must have rows >= cols");
 
+    TMat Acopy(A);
     Q.SetSize(A.Rows(), A.Cols());
     R.SetSize(A.Cols(), A.Cols());
 
-    return QRFactorization(A, (TRefMat) Q, (TRefMat) R);
+    return QRFactorization(Acopy, (TRefMat) Q, (TRefMat) R);
+}
+
+TMElt QRFactorization(TConstRefMat A, TMat& Q, TMat& R)
+// Factor A into an orthogonal matrix Q and an upper-triangular matrix R.
+// Destroys A.
+{
+    VL_ASSERT_MSG(A.Rows() >= A.Cols(), "matrix must have rows >= cols");
+
+    TMat Acopy(A);
+    Q.SetSize(A.Rows(), A.Cols());
+    R.SetSize(A.Cols(), A.Cols());
+
+    return QRFactorization(Acopy, (TRefMat) Q, (TRefMat) R);
 }
 
 TMElt QRFactorization(TRefMat A, TRefMat Q, TRefMat R)
@@ -59,14 +74,28 @@ TMElt QRFactorization(TRefMat A, TRefMat Q, TRefMat R)
     return normAcc;
 }
 
-void SVDFactorization(TRefMat A, TMat& U, TMat& V, TMVec& diagonal)
+void SVDFactorization(const TMat& A, TMat& U, TMat& V, TMVec& diagonal)
 {
+    TMat Acopy(A);
+
     diagonal.SetSize(A.Cols());
 
     U.SetSize(A.Rows(), A.Cols());
     V.SetSize(A.Cols(), A.Cols());
 
-    SVDFactorization(A, TRefMat(U), TRefMat(V), TRefVec(diagonal));
+    SVDFactorization(Acopy, TRefMat(U), TRefMat(V), TRefVec(diagonal));
+}
+
+void SVDFactorization(TConstRefMat A, TMat& U, TMat& V, TMVec& diagonal)
+{
+    TMat Acopy(A);
+
+    diagonal.SetSize(A.Cols());
+
+    U.SetSize(A.Rows(), A.Cols());
+    V.SetSize(A.Cols(), A.Cols());
+
+    SVDFactorization(Acopy, TRefMat(U), TRefMat(V), TRefVec(diagonal));
 }
 
 void SVDFactorization(TRefMat A, TRefMat U, TRefMat V, TMRefVec diagonal)
@@ -83,6 +112,7 @@ void SVDFactorization(TRefMat A, TRefMat U, TRefMat V, TMRefVec diagonal)
     Bidiagonalize(A, U, V, diagonal, superDiag);
     Diagonalize  (         diagonal, superDiag, U, V);
 }
+
 #endif
 
 #ifndef VL_MIXED
@@ -90,7 +120,10 @@ bool Cholesky(TConstRefMat A, TRefMat L)
 // Factors symmetric positive definite matrix 'A' into L Lt, where
 // L is lower triangular.
 {
-    for (int i = 0, n = A.Elts(); i < n; i++)
+    VL_ASSERT(is_square(A));
+    VL_ASSERT(same_size(L, A));
+
+    for (int i = 0, n = A.Rows(); i < n; i++)
         for (int j = i; j < n; j++)
         {
             TMElt sum = A(i, j);
@@ -173,7 +206,7 @@ TMat ModifiedGramSchmidt(TConstRefMat M)
 
     for (int j = 0, nr = V.Rows(); j < nr; j++)
     {
-        Q[j] = V[j] / sqrlen(V[j]);
+        Q[j] = V[j] / len(V[j]);
 
         for (int k = j; k < V.Rows(); k++)
             V[k] -= dot(V[k], Q[j]) * Q[j];

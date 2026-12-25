@@ -1,11 +1,7 @@
 *.o
 *.a
-test/vltest
-test/vltestint
-extra/vl234f_test
-extra/vl234i_test
+test/vltest*
+extra/vl234*test
 build/VLConfig.hpp
-out.txt
-outi.txt
-outf.txt
+out*.txt
 .DS_Store

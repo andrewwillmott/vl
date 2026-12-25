@@ -10,7 +10,6 @@
 #include "VL/Mat3.hpp"
 #include "VL/Vec4.hpp"
 
-
 TMat3::TMat3(const TMat2& m, TElt s) :
     x(m.x,  vl_0),
     y(m.y,  vl_0),
@@ -87,6 +86,25 @@ bool TMat3::operator != (const TMat3& m) const
     return x != m.x || y != m.y || z != m.z;
 }
 
+bool TMat3::operator < (const TMat3& a) const
+{
+    return x < a.x && y < a.y && z < a.z;
+}
+
+bool TMat3::operator > (const TMat3 & a) const
+{
+    return x > a.x && y > a.y && z > a.z;
+}
+
+bool TMat3::operator <= (const TMat3& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z;
+}
+
+bool TMat3::operator >= (const TMat3& a) const
+{
+    return x >= a.x && y >= a.y && z >= a.z;
+}
 
 TMat3 TMat3::operator + (const TMat3& m) const
 {

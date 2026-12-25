@@ -9,121 +9,107 @@
 #ifndef VL_TRANSFORM_H
 #define VL_TRANSFORM_H
 
-TMat2 CRot2   (TElt theta);
-TMat2 RRot2   (TElt theta);
-TMat2 Scale2  (const TVec2& s);
+// Vector transforms. Note: all rotations are right-handed.
+TMat2 Scale2  (TElt         s);  // Scale 2D row or column vector by 's'
+TMat2 Scale2  (const TVec2& s);  // Scale 2D row or column vector by 's'
+TMat2 CRot2   (TElt theta);      // Rotate 2D column vector by 'theta' in radians: v' = CRot2() * v
+TMat2 RRot2   (TElt theta);      // Rotate 2D row vector by 'theta' in radians: v' = v * RRot2()
 
-// Note: all rotations are right-handed.
-TMat3 Scale3  (const TVec3& s);                     // Scales vector by 's'
-TMat3 CRot3   (const TVec3& axis, TElt theta);      // Rotate col vector around axis by theta in radians.
-TMat3 RRot3   (const TVec3& axis, TElt theta);      // Rotate row vector around axis by theta in radians
-TMat3 CRot3   (VLAxis       axis, TElt theta);      // Rotate col vector around axis by theta in radians.
-TMat3 RRot3   (VLAxis       axis, TElt theta);      // Rotate row vector around axis by theta in radians
-TMat3 CRot3   (const TVec4& q);                     // Rotate col vector using given quaternion
-TMat3 RRot3   (const TVec4& q);                     // Rotate row vector using given quaternion
-TMat3 CRot3   (const TVec3& from, const TVec3& to); // Rotates col vector 'from' to vector 'to'
-TMat3 RRot3   (const TVec3& from, const TVec3& to); // Rotates row vector 'from' to vector 'to'
+TMat3 Scale3  (TElt         s);                     // Scale 3D row or col vector by 's'
+TMat3 Scale3  (const TVec3& s);                     // Scale 3D row or col vector by 's'
+TMat3 CRot3   (const TVec3& axis, TElt theta);      // Rotate col vector around 'axis' by 'theta' in radians
+TMat3 RRot3   (const TVec3& axis, TElt theta);      // Rotate row vector around 'axis' by 'theta' in radians
+TMat3 CRot3   (VLAxis       axis, TElt theta);      // Rotate col vector around 'axis' by 'theta' in radians
+TMat3 RRot3   (VLAxis       axis, TElt theta);      // Rotate row vector around 'axis' by 'theta' in radians
+TMat3 CRot3   (const TVec4& q);                     // Rotate col vector by quaternion 'q'
+TMat3 RRot3   (const TVec4& q);                     // Rotate row vector by quaternion 'q'
+TMat3 CRot3   (const TVec3& from, const TVec3& to); // Rotate col vector 'from' to vector 'to'
+TMat3 RRot3   (const TVec3& from, const TVec3& to); // Rotate row vector 'from' to vector 'to'
 
-TMat3 HScale3 (const TVec2& s);     // Scale2 as 3x3 homogeneous matrix
-TMat3 HCRot3  (TElt theta);         // Rot2 as 3x3 homogeneous matrix on col vectors: see 'proj'.
-TMat3 HRRot3  (TElt theta);         // Rot2 as 3x3 homogeneous matrix on row vectors: see 'proj'
-TMat3 HCTrans3(const TVec2& t);     // Given 2d translation as 3x3 homogeneous matrix on col vectors
-TMat3 HRTrans3(const TVec2& t);     // Given 2d translation as 3x3 homogeneous matrix on row vectors
+// Point transforms via N+1-dim homogeneous transform matrices
+TMat3 HScale3 (TElt          s);                    // Scale2 as 3x3 homogeneous matrix
+TMat3 HScale3 (const TVec2& s2);                    // Scale2 as 3x3 homogeneous matrix
+TMat3 HCRot3  (TElt theta);                         // Rot2 as 3x3 homogeneous matrix on col vectors
+TMat3 HRRot3  (TElt theta);                         // Rot2 as 3x3 homogeneous matrix on row vectors
+TMat3 HRot3   (const TMat2& rot);                   // [CR]Rot2 as 3x3 homogeneous matrix
+TMat3 HCTrans3(const TVec2& t);                     // Given 2d translation as 3x3 homogeneous matrix on col vectors
+TMat3 HRTrans3(const TVec2& t);                     // Given 2d translation as 3x3 homogeneous matrix on row vectors
 
-TMat4 HScale4 (const TVec3& s);     // Scale3 as 4x4 homogeneous matrix
-TMat4 HCRot4  (const TVec3& axis, TElt theta);       // CRot3 as 4x4 homogeneous matrix
-TMat4 HRRot4  (const TVec3& axis, TElt theta);       // RRot3 as 4x4 homogeneous matrix
-TMat4 HCRot4  (VLAxis       axis, TElt theta);       // CRot3 as 4x4 homogeneous matrix
-TMat4 HRRot4  (VLAxis       axis, TElt theta);       // RRot3 as 4x4 homogeneous matrix
-TMat4 HCRot4  (const TVec4& q);                      // CRot3 as 4x4 homogeneous matrix
-TMat4 HRRot4  (const TVec4& q);                      // RRot3 as 4x4 homogeneous matrix
-TMat4 HCRot4  (const TVec3& from, const TVec3& to);  // CRot3 as 4x4 homogeneous matrix
-TMat4 HRRot4  (const TVec3& from, const TVec3& to);  // RRot3 as 4x4 homogeneous matrix
-TMat4 HCTrans4(const TVec3& t);     // Given 3d translation as 4x4 homogeneous matrix on col vectors
-TMat4 HRTrans4(const TVec3& t);     // Given 3d translation as 4x4 homogeneous matrix on row vectors
+TMat3 VL_MS(HCScaleRotTrans3)(TElt s, const TMat2& cr, const TVec2& t);  // Classic scale/rotate/translate in one transform.
+TMat3 VL_MS(HRScaleRotTrans3)(TElt s, const TMat2& rr, const TVec2& t);  // Classic scale/rotate/translate in one transform.
+TMat3 VL_MS(HCRotTrans3)     (        const TMat2& cr, const TVec2& t);  // Rotate/translate in one transform.
+TMat3 VL_MS(HRRotTrans3)     (        const TMat2& rr, const TVec2& t);  // Rotate/translate in one transform.
+TMat3 VL_MS(HCAbout3)        (        const TMat2& ct, const TVec2& t);  // Scale/rotate col vector about 't'. E.g., HCAbout3(CRot2(..), pivot)
+TMat3 VL_MS(HRAbout3)        (        const TMat2& rt, const TVec2& t);  // Scale/rotate row vector about 't'. E.g., HRAbout3(RRot2(..), pivot)
 
-TVec2 HApply(TVec2 v, const TMat3& m);  // Apply given affine row-vector transform 'm' to 'v'
-TVec3 HApply(TVec3 v, const TMat4& m);  // Apply given affine row-vector transform 'm' to 'v'
-TVec2 HApply(const TMat3& m, TVec2 v);  // Apply given affine col-vector transform 'm' to 'v'
-TVec3 HApply(const TMat4& m, TVec3 v);  // Apply given affine col-vector transform 'm' to 'v'
+TMat4 HScale4 (TElt         s);                     // Scale3 as 4x4 homogeneous matrix
+TMat4 HScale4 (const TVec3& s3);                    // Scale3 as 4x4 homogeneous matrix
+TMat4 HCRot4  (const TVec3& axis, TElt theta);      // CRot3 as 4x4 homogeneous matrix
+TMat4 HRRot4  (const TVec3& axis, TElt theta);      // RRot3 as 4x4 homogeneous matrix
+TMat4 HCRot4  (VLAxis       axis, TElt theta);      // CRot3 as 4x4 homogeneous matrix
+TMat4 HRRot4  (VLAxis       axis, TElt theta);      // RRot3 as 4x4 homogeneous matrix
+TMat4 HCRot4  (const TVec4& q);                     // CRot3 as 4x4 homogeneous matrix
+TMat4 HRRot4  (const TVec4& q);                     // RRot3 as 4x4 homogeneous matrix
+TMat4 HCRot4  (const TVec3& from, const TVec3& to); // CRot3 as 4x4 homogeneous matrix
+TMat4 HRRot4  (const TVec3& from, const TVec3& to); // RRot3 as 4x4 homogeneous matrix
+TMat4 HRot4   (const TMat3& rot);                   // [CR]Rot3 as 4x4 homogeneous matrix
+TMat4 HCTrans4(const TVec3& t);                     // Given 3d translation as 4x4 homogeneous matrix on col vectors
+TMat4 HRTrans4(const TVec3& t);                     // Given 3d translation as 4x4 homogeneous matrix on row vectors
 
-TVec2 HProj(TVec2 v, const TMat3& m);   // Apply given affine row-vector projection 'm' to 'v'
-TVec3 HProj(TVec3 v, const TMat4& m);   // Apply given affine row-vector projection 'm' to 'v'
-TVec2 HProj(const TMat3& m, TVec2 v);   // Apply given affine col-vector projection 'm' to 'v'
-TVec3 HProj(const TMat4& m, TVec3 v);   // Apply given affine col-vector projection 'm' to 'v'
+TMat4 VL_MS(HCScaleRotTrans4)(TElt s, const TMat3& cr, const TVec3& t);  // Classic scale/rotate/translate in one.
+TMat4 VL_MS(HRScaleRotTrans4)(TElt s, const TMat3& rr, const TVec3& t);  // Classic scale/rotate/translate in one.
+TMat4 VL_MS(     HCRotTrans4)(        const TMat3& cr, const TVec3& t);  // Rotate/translate in one.
+TMat4 VL_MS(     HRRotTrans4)(        const TMat3& rr, const TVec3& t);  // Rotate/translate in one.
+TMat4 VL_MS(     HCAbout4)   (        const TMat3& sr, const TVec3& t);  // Scale/rotate col vector about 't'. E.g., HCAbout4(CRot3(..), pivot)
+TMat4 VL_MS(     HRAbout4)   (        const TMat3& sr, const TVec3& t);  // Scale/rotate row vector about 't'. E.g., HRAbout4(RRot3(..), pivot)
 
-// Legacy, strongly recommended you use explicit RRot/CRot calls.
-#ifdef VL_ROW_ORIENT
-inline TMat2 Rot2(TElt theta)                            { return RRot2(theta); }
+TMat4 VL_MS(HCPersp4)(TElt fovDegH, TElt fovDegV, TElt near, TElt far);  // Returns col-vector perspective transform from horiz/vert fields of view, and near/far clip planes. Classic Y-up/X-right/Z-towards RHS coordinate system.
+TMat4 VL_MS(HRPersp4)(TElt fovDegH, TElt fovDegV, TElt near, TElt far);  // Returns row-vector perspective transform from horiz/vert fields of view, and near/far clip planes. Classic Y-up/X-right/Z-towards RHS coordinate system.
 
-inline TMat3 Rot3(const TVec3& axis, TElt theta)         { return RRot3(axis, theta); }
-inline TMat3 Rot3(const TVec4& quaternion)               { return RRot3(quaternion); }
-inline TMat3 Rot3(const TVec3& from, const TVec3& to)    { return RRot3(from, to); }
 
-inline TMat3 HRot3  (TElt theta)                         { return HRRot3(theta); }
-inline TMat3 HTrans3(const TVec2& t)                     { return HRTrans3(t); }
+// Fast inverses
+TMat2 InvRot2(const TMat2& R);     // Returns inverse assuming R is a rotation
+TMat3 InvRot3(const TMat3& R);     // Returns inverse assuming R is a rotation
 
-inline TMat4 HRot4  (const TVec3& axis, TElt theta)      { return HRRot4(axis, theta); }
-inline TMat4 HRot4  (const TVec4& q)                     { return HRRot4(q); }
-inline TMat4 HRot4  (const TVec3& from, const TVec3& to) { return HRRot4(from, to); }
-inline TMat4 HTrans4(const TVec3& t)                     { return HRTrans4(t); }
+// Fast inverses for rigid transforms: combinations of rotations, translations, and uniform scalings. (Strictly speaking, scale makes it a similarity transform, but in graphics work 'rigid' is more familiar.)
+// Note: these will also work with non-uniform scale, but only if it is the first transform in the chain.
+TMat3 InvHCRigid(const TMat3& M);  // Returns inverse assuming M is a rigid transform of col vectors
+TMat3 InvHRRigid(const TMat3& M);  // Returns inverse assuming M is a rigid transform of row vectors
+TMat4 InvHCRigid(const TMat4& M);  // Returns inverse assuming M is a rigid transform of col vectors
+TMat4 InvHRRigid(const TMat4& M);  // Returns inverse assuming M is a rigid transform of row vectors
 
-inline TVec2 xform(const TMat2& m, const TVec2& v)
-{ return v * m; }
-inline TMat2 xform(const TMat2& m, const TMat2& n)
-{ return n * m; }
+// Inverses for homogenous transforms that include arbitrary non-uniform scales, shears, and reflections
+TMat3 InvHCAffine(const TMat3& M); // Returns inverse assuming M is an affine transform of col vectors
+TMat3 InvHRAffine(const TMat3& M); // Returns inverse assuming M is an affine transform of row vectors
+TMat4 InvHCAffine(const TMat4& M); // Returns inverse assuming M is an affine transform of col vectors
+TMat4 InvHRAffine(const TMat4& M); // Returns inverse assuming M is an affine transform of row vectors
 
-inline TVec2 xform(const TMat3& m, const TVec2& v)
-{ return proj(TVec3(v, TElt(1)) * m); }
-inline TVec3 xform(const TMat3& m, const TVec3& v)
-{ return v * m; }
-inline TMat3 xform(const TMat3& m, const TMat3& n)
-{ return n * m; }
+TMat4 InvHPersp (const TMat4& P);  // Returns inverse assuming P is a classic perspective matrix: only xx, yy, zw, wz and potentially zz are non-zero.
+                                   // Use on the direct result of H[CR]Persp, but not when combined with any other transform.
 
-inline TVec3 xform(const TMat4& m, const TVec3& v)
-{ return proj(TVec4(v, TElt(1)) * m); }
-inline TVec4 xform(const TMat4& m, const TVec4& v)
-{ return v * m; }
-inline TMat4 xform(const TMat4& m, const TMat4& n)
-{ return n * m; }
+// Convenience routines for transforming points: Apply = affine (S/R/T), Proj = full perspective transform.
+TVec2 HApply(TVec2 v, const TMat3& m);  // Apply affine transform 'm' to row-vector 'v'
+TVec3 HApply(TVec3 v, const TMat4& m);  // Apply affine transform 'm' to row-vector 'v'
+TVec2 HApply(const TMat3& m, TVec2 v);  // Apply affine transform 'm' to col-vector 'v'
+TVec3 HApply(const TMat4& m, TVec3 v);  // Apply affine transform 'm' to col-vector 'v'
 
-#else
-inline TMat2 Rot2(TElt theta)                            { return CRot2(theta); }
-
-inline TMat3 Rot3(const TVec3& axis, TElt theta)         { return CRot3(axis, theta); }
-inline TMat3 Rot3(const TVec4& quaternion)               { return CRot3(quaternion); }
-inline TMat3 Rot3(const TVec3& from, const TVec3& to)    { return CRot3(from, to); }
-
-inline TMat3 HRot3  (TElt theta)                         { return HCRot3(theta); }
-inline TMat3 HTrans3(const TVec2& t)                     { return HCTrans3(t); }
-
-inline TMat4 HRot4  (const TVec3& axis, TElt theta)      { return HCRot4(axis, theta); }
-inline TMat4 HRot4  (const TVec4& q)                     { return HCRot4(q); }
-inline TMat4 HRot4  (const TVec3& from, const TVec3& to) { return HCRot4(from, to); }
-inline TMat4 HTrans4(const TVec3& t)                     { return HCTrans4(t); }
-
-inline TVec2 xform(const TMat2& m, const TVec2& v)
-{ return m * v; }
-inline TMat2 xform(const TMat2& m, const TMat2& n)
-{ return m * n; }
-
-inline TVec2 xform(const TMat3& m, const TVec2& v)
-{ return proj(m * TVec3(v, TElt(1))); }
-inline TVec3 xform(const TMat3& m, const TVec3& v)
-{ return m * v; }
-inline TMat3 xform(const TMat3& m, const TMat3& n)
-{ return m * n; }
-
-inline TVec3 xform(const TMat4& m, const TVec3& v)
-{ return proj(m * TVec4(v, TElt(1))); }
-inline TVec4 xform(const TMat4& m, const TVec4& v)
-{ return m * v; }
-inline TMat4 xform(const TMat4& m, const TMat4& n)
-{ return m * n; }
-#endif
+TVec2 HProj(TVec2 v, const TMat3& m);   // Apply projective transform 'm' to row-vector 'v'
+TVec3 HProj(TVec3 v, const TMat4& m);   // Apply projective transform 'm' to row-vector 'v'
+TVec2 HProj(const TMat3& m, TVec2 v);   // Apply projective transform 'm' to col-vector 'v'
+TVec3 HProj(const TMat4& m, TVec3 v);   // Apply projective transform 'm' to col-vector 'v'
 
 
 // --- Inlines ----------------------------------------------------------------
+
+inline TMat2 Scale2(TElt s)
+{
+    return TMat2(TVec2(s));
+}
+
+inline TMat2 Scale2(const TVec2& sv)
+{
+    return TMat2(sv);
+}
 
 inline TMat3 CRot3(const TQuat& q)
 {
@@ -135,6 +121,41 @@ inline TMat3 RRot3(const TQuat& q)
     return RRotFromQuat(q);
 }
 
+inline TMat3 Scale3(TElt s)
+{
+    return TMat3(TVec3(s));
+}
+
+inline TMat3 Scale3(const TVec3& sv)
+{
+    return TMat3(sv);
+}
+
+inline TMat3 HScale3(TElt s)
+{
+    return TMat3(TVec3(s, s, TElt(1)));
+}
+
+inline TMat3 HScale3(const TVec2& sv)
+{
+    return TMat3(TVec3(sv, TElt(1)));
+}
+
+inline TMat3 HRot3(const TMat2& rot)
+{
+    return TMat3(rot, TElt(1));
+}
+
+inline TMat4 HScale4(TElt s)
+{
+    return TMat4(TVec4(s, s, s, TElt(1)));
+}
+
+inline TMat4 HScale4(const TVec3& sv)
+{
+    return TMat4(TVec4(sv, TElt(1)));
+}
+
 inline TMat4 HCRot4(const TQuat& q)
 {
     return TMat4(CRotFromQuat(q));
@@ -143,6 +164,83 @@ inline TMat4 HCRot4(const TQuat& q)
 inline TMat4 HRRot4(const TQuat& q)
 {
     return TMat4(RRotFromQuat(q));
+}
+
+inline TMat4 HRot4(const TMat3& rot)
+{
+    return TMat4(rot, TElt(1));
+}
+
+inline TMat3 VL_MS(HCScaleRotTrans3)(TElt s, const TMat2& cr, const TVec2& t)
+{
+    TMat3 result(s * cr);
+    result.x.z = t.x;
+    result.y.z = t.y;
+    return result;
+}
+
+inline TMat3 VL_MS(HRScaleRotTrans3)(TElt s, const TMat2& rr, const TVec2& t)
+{
+    TMat3 result(s * rr);
+    result.z.xy = t;
+    return result;
+}
+
+inline TMat3 VL_MS(HCRotTrans3)(const TMat2& cr, const TVec2& t)
+{
+    TMat3 result(cr);
+    result.x.z = t.x;
+    result.y.z = t.y;
+    return result;
+}
+
+inline TMat3 VL_MS(HRRotTrans3)(const TMat2& rr, const TVec2& t)
+{
+    TMat3 result(rr);
+    result.z.xy = t;
+    return result;
+}
+
+inline TMat4 VL_MS(HCScaleRotTrans4)(TElt s, const TMat3& cr, const TVec3& t)
+{
+    TMat4 result(s * cr);
+    result.x.w = t.x;
+    result.y.w = t.y;
+    result.z.w = t.z;
+    return result;
+}
+
+inline TMat4 VL_MS(HRScaleRotTrans4)(TElt s, const TMat3& rr, const TVec3& t)
+{
+    TMat4 result(s * rr);
+    result.w.xyz = t;
+    return result;
+}
+
+inline TMat4 VL_MS(HCRotTrans4)(const TMat3& cr, const TVec3& t)
+{
+    TMat4 result(cr);
+    result.x.w = t.x;
+    result.y.w = t.y;
+    result.z.w = t.z;
+    return result;
+}
+
+inline TMat4 VL_MS(HRRotTrans4)(const TMat3& rr, const TVec3& t)
+{
+    TMat4 result(rr);
+    result.w.xyz = t;
+    return result;
+}
+
+inline TMat2 InvRot2(const TMat2& M)
+{
+    return trans(M);
+}
+
+inline TMat3 InvRot3(const TMat3& M)
+{
+    return trans(M);
 }
 
 inline TVec2 HApply(TVec2 v, const TMat3& m)

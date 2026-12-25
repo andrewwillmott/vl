@@ -9,7 +9,7 @@
 #include "VL234f.hpp"
 
 #define VL_V_ELT Vec3f
-#define VL_V_SUFF(X) X ## v3f
+#define VL_VS(X) X ## v3f
 #define VL_NO_SOLVE
 
 #include "VL/Begin.hpp"
@@ -18,12 +18,15 @@
 inline Vec3f sqrt(Vec3f v) { return Vec3f(sqrtf(v[0]), sqrtf(v[1]), sqrtf(v[2])); }
 
 #include "VL/Vec.cpp"
+#include "VL/VecRef.cpp"
 #include "VL/VecSlice.cpp"
 
 #include "VL/Mat.cpp"
+#include "VL/MatRef.cpp"
 #include "VL/MatSlice.cpp"
 
 #include "VL/Vol.cpp"
+#include "VL/VolRef.cpp"
 #include "VL/VolSlice.cpp"
 
 #include "VL/End.hpp"

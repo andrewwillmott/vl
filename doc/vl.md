@@ -356,6 +356,8 @@ you use neither API, define VL_NO_STDIO as well.
 
 ## Transformations
 
+TODO: Update
+
 The following are the 234-d transformations supported by VL.
 
     Mat2  [RC]Rot2  (Elt theta)            // Rotate a 2d vector CCW by theta
@@ -384,26 +386,25 @@ To convert from non-homogeneous to homogeneous vectors, simply cast to the
 next-higher-dimension vector, supplying the extra coordinate. To project from a
 homogeneous vector down to a non-homogeneous one (performing a homogeneous
 divide in the process), use the proj() function. This process can be simplified
-by the use of the xform() function, which applies a transform to a vector or
-composes two transformations, performing homogeneous/non-homogeneous conversions
-as necessary. For example:
+by the use of the HApply() and HProj() functions, which apply an affine or
+perspective transform to a vector respectively, performing
+homogeneous/non-homogeneous conversions as necessary. For example:
 
     Vec3d x,y = ...;
 
     // apply homogeneous transformations to a 3-vector, assuming column vectors
-    x = proj(Scale4d(...) * Trans4d(...) * Vec4d(y, 1.0));
+    x = proj(Persp4d(...) * Scale4d(...) * Trans4d(...) * Vec4d(y, 1.0));
 
-    // do the same thing with xform()
-    x = xform(xform(Scale4d(...), Trans4d(...)), y);
+    // Equivalent:
+    x = HProj(Persp4d(...) * Scale4d(...) * Trans4d(...), y);
 
-By default, VL assumes that transformations should operate on column vectors (v
-= T * v), though it can be compiled to assume row vectors instead (v = v * T),
-by using VL_ROW_ORIENT. Using the xform functions is a good way of isolating
-yourself from this assumption.
+    // Just the affine part.
+    x = HApply(Scale4d(...) * Trans4d(...), y);
 
-Alternatively, you can use row- and column- specific version of the transforms,
-by adding 'R' or 'C' to the function names as above. (Scale transforms do not
-require this distinction, as they are symmetric.)
+VL is agnostic as to whether transformations should operate on row or column
+vectors -- both options are available, tagged with a 'C' or 'R' where necessary
+to distinguish. E.g., HCRot4f(...) will operate on column vectors, HScale4f(...)
+works with either row or column vectors.
 
 ### Quaternions
 

@@ -12,7 +12,7 @@
 #include "VL234f.hpp"
 
 #define VL_V_ELT Vec3f
-#define VL_V_SUFF(X) X ## v3f
+#define VL_VS(X) X ## v3f
 #define VL_NO_REAL
 
 #include "VL/Begin.hpp"

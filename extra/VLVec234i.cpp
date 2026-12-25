@@ -13,8 +13,6 @@
 
 
 
-
-
 Vec4i& Vec4i::MakeUnit(int n, int k)
 {
     if (n == 0)
@@ -44,6 +42,16 @@ bool Vec4i::operator != (const Vec4i& a) const
 bool Vec4i::operator < (const Vec4i& a) const
 {
     return x < a.x && y < a.y && z < a.z && w < a.w;
+}
+
+bool Vec4i::operator > (const Vec4i& a) const
+{
+    return x > a.x && y > a.y && z > a.z && w > a.w;
+}
+
+bool Vec4i::operator <= (const Vec4i& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z && w <= a.w;
 }
 
 bool Vec4i::operator >= (const Vec4i& a) const

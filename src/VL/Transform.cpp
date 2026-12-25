@@ -10,6 +10,8 @@
 #include "VL/Transform.hpp"
 
 
+// 2D vector transforms
+
 TMat2 CRot2(TElt theta)
 {
     TElt s, c;
@@ -36,18 +38,7 @@ TMat2 RRot2(TElt theta)
     return m;
 }
 
-TMat2 Scale2(const TVec2& s)
-{
-    TMat2 m;
-
-    m.x.x = s.x ; m.x.y = vl_0;
-    m.y.x = vl_0; m.y.y = s.y ;
-
-    return m;
-}
-
-
-// Mat3
+// 3D vector transforms
 
 TMat3 CRot3(const TVec3& axis, TElt theta)
 {
@@ -202,16 +193,7 @@ TMat3 RRot3(const TVec3& from, const TVec3& to)
 }
 
 
-TMat3 Scale3(const TVec3& s)
-{
-    TMat3 m(vl_0);
-
-    m.x.x = s.x;
-    m.y.y = s.y;
-    m.z.z = s.z;
-
-    return m;
-}
+// 2D (homogeneous) point transforms
 
 TMat3 HCRot3(TElt theta)
 {
@@ -241,17 +223,6 @@ TMat3 HRRot3(TElt theta)
     return m;
 }
 
-TMat3 HScale3(const TVec2& s)
-{
-    TMat3 m(vl_0);
-
-    m.x.x = s.x;
-    m.y.y = s.y;
-    m.z.z = vl_1;
-
-    return m;
-}
-
 TMat3 HCTrans3(const TVec2& t)
 {
     TMat3 m(vl_I);
@@ -272,8 +243,21 @@ TMat3 HRTrans3(const TVec2& t)
     return m;
 }
 
+TMat3 VL_MS(HCAbout3)(const TMat2& sr, const TVec2& t)
+{
+    TVec2 tt = t - sr * t;
+    return VL_MS(HCRotTrans3)(sr, tt);
+}
 
-// Mat4
+TMat3 VL_MS(HRAbout3)(const TMat2& sr, const TVec2& t)
+{
+    TVec2 tt(-t);
+    tt *= sr;
+    tt += t;
+    return VL_MS(HRRotTrans3)(sr, tt);
+}
+
+// 3D (homogeneous) point transforms
 
 TMat4 HCRot4(const TVec3& axis, TElt theta)
 {
@@ -335,18 +319,6 @@ TMat4 HRRot4(const TVec3& from, const TVec3& to)
     return TMat4(m3, vl_1);
 }
 
-TMat4 HScale4(const TVec3& s)
-{
-    TMat4 m(vl_0);
-
-    m.x.x = s.x;
-    m.y.y = s.y;
-    m.z.z = s.z;
-    m.w.w = vl_1;
-
-    return m;
-}
-
 TMat4 HCTrans4(const TVec3& t)
 {
     TMat4 m(vl_I);
@@ -367,4 +339,147 @@ TMat4 HRTrans4(const TVec3& t)
     m.w.z = t.z;
 
     return m;
+}
+
+TMat4 VL_MS(HCAbout4)(const TMat3& sr, const TVec3& t)
+{
+    TVec3 tt = t - sr * t;
+    return VL_MS(HCRotTrans4)(sr, tt);
+}
+
+TMat4 VL_MS(HRAbout4)(const TMat3& sr, const TVec3& t)
+{
+    TVec3 tt(-t);
+    tt *= sr;
+    tt += t;
+    return VL_MS(HRRotTrans4)(sr, tt);
+}
+
+TMat4 VL_MS(HCPersp4)(TElt fovH, TElt fovV, TElt near, TElt far)
+{
+    TElt sv = TElt(1) / std::tan(fovV * (VL_CS(pi) / 360));
+    TElt sh = TElt(1) / std::tan(fovH * (VL_CS(pi) / 360));
+
+    TElt d1 = (far + near)     / (near - far);
+    TElt d2 = (2 * far * near) / (near - far);
+
+    TMat4 m({ sh, sv, d1, 0 });
+
+    m.w.z = -1;
+    m.z.w = d2;
+
+    return m;
+}
+
+TMat4 VL_MS(HRPersp4)(TElt fovH, TElt fovV, TElt near, TElt far)
+{
+    TElt sv = TElt(1) / std::tan(fovV * (VL_CS(pi) / 360));
+    TElt sh = TElt(1) / std::tan(fovH * (VL_CS(pi) / 360));
+
+    TElt d1 = (far + near)     / (near - far);
+    TElt d2 = (2 * far * near) / (near - far);
+
+    TMat4 m({ sh, sv, d1, 0 });
+
+    m.z.w = -1;
+    m.w.z = d2;
+
+    return m;
+}
+
+TMat3 InvHCRigid(const TMat3& M)
+{
+    TMat2 L = M.AsMat2();
+    TMat2 L_inv = trans(L);
+
+    L_inv.x /= sqrlen(L_inv.x);
+    L_inv.y /= sqrlen(L_inv.y);
+
+    TVec2 t_inv = L_inv * -TVec2(M.x.z, M.y.z);
+
+    return VL_MS(HCRotTrans3)(L_inv, t_inv);
+}
+
+TMat3 InvHRRigid(const TMat3& M)
+{
+    TMat2 L = M.AsMat2();
+    L.x /= sqrlen(L.x);
+    L.y /= sqrlen(L.y);
+
+    TMat2 L_inv = trans(L);
+    TVec2 t_inv = -M.z.xy * L_inv;
+
+    return VL_MS(HRRotTrans3)(L_inv, t_inv);
+}
+
+TMat4 InvHCRigid(const TMat4& M)
+{
+    TMat3 L = M.AsMat3();
+    TMat3 L_inv = trans(L);
+
+    L_inv.x /= sqrlen(L_inv.x);
+    L_inv.y /= sqrlen(L_inv.y);
+    L_inv.z /= sqrlen(L_inv.z);
+
+    TVec3 t_inv = L_inv * -TVec3(M.x.w, M.y.w, M.z.w);
+
+    return VL_MS(HCRotTrans4)(L_inv, t_inv);
+}
+
+TMat4 InvHRRigid(const TMat4& M)
+{
+    TMat3 L = M.AsMat3();
+    L.x /= sqrlen(L.x);
+    L.y /= sqrlen(L.y);
+    L.z /= sqrlen(L.z);
+
+    TMat3 L_inv = trans(L);
+    TVec3 t_inv = -M.w.xyz * L_inv;
+
+    return VL_MS(HRRotTrans4)(L_inv, t_inv);
+}
+
+TMat3 InvHCAffine(const TMat3& M)
+{
+    TMat2 L_inv = inv(M.AsMat2());
+    TVec2 t_inv = L_inv * -TVec2(M.x.z, M.y.z);
+
+    return VL_MS(HCRotTrans3)(L_inv, t_inv);
+}
+
+TMat3 InvHRAffine(const TMat3& M)
+{
+    TMat2 L_inv = inv(M.AsMat2());
+    TVec2 t_inv = -M.z.xy * L_inv;
+
+    return VL_MS(HRRotTrans3)(L_inv, t_inv);
+}
+
+TMat4 InvHCAffine(const TMat4& M)
+{
+    TMat3 L_inv = inv(M.AsMat3());
+    TVec3 t_inv = L_inv * -TVec3(M.x.w, M.y.w, M.z.w);
+
+    return VL_MS(HCRotTrans4)(L_inv, t_inv);
+}
+
+TMat4 InvHRAffine(const TMat4& M)
+{
+    TMat3 L_inv = inv(M.AsMat3());
+    TVec3 t_inv = -M.w.xyz * L_inv;
+
+    return VL_MS(HRRotTrans4)(L_inv, t_inv);
+}
+
+TMat4 InvHPersp(const TMat4& P)
+{
+    // Inverse of a matrix where only xx, yy, zz, zw, and wz are non-zero.
+    // xx yy zw and wz must be non-zero, zz is optional.
+
+    TMat4 Pinv({ 1 / P.x.x, 1 / P.y.y, 0, -P.z.z / (P.z.w * P.w.z) });
+
+    Pinv.z.w = TElt(1) / P.w.z;
+    Pinv.w.z = TElt(1) / P.z.w;
+
+    return Pinv;
 }

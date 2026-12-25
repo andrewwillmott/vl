@@ -13,8 +13,6 @@
 
 
 
-
-
 Vec4f& Vec4f::MakeUnit(int n, float k)
 {
     if (n == 0)
@@ -44,6 +42,16 @@ bool Vec4f::operator != (const Vec4f& a) const
 bool Vec4f::operator < (const Vec4f& a) const
 {
     return x < a.x && y < a.y && z < a.z && w < a.w;
+}
+
+bool Vec4f::operator > (const Vec4f& a) const
+{
+    return x > a.x && y > a.y && z > a.z && w > a.w;
+}
+
+bool Vec4f::operator <= (const Vec4f& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z && w <= a.w;
 }
 
 bool Vec4f::operator >= (const Vec4f& a) const

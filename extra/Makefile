@@ -67,14 +67,13 @@ vl234f_no_io: vl234f_base
 
 vl234f: vl234f_base
 	@echo "\n#include <stdio.h>"                    >> VL234f.hpp
-	@echo "\n#include <string.h>"                   >> VL234f.hpp
 	@sed $(VL234F_SUBS) ../include/VL/PrintBase.hpp >> VL234f.hpp
 	@sed $(VL234F_SUBS) ../include/VL/Print234.hpp  >> VL234f.hpp
 	@echo "\n#include <iostream>"                   >> VL234f.hpp
 	@sed $(VL234F_SUBS) ../include/VL/Stream234.hpp >> VL234f.hpp
 	@echo "\n#endif"                                >> VL234f.hpp
 
-	@sed $(VL234F_SUBS) ../include/VL/PrintBase.hpp >> VL234f.cpp
+	@echo "#include <string.h>"                     >> VL234f.cpp
 	@sed $(VL234F_SUBS) ../src/VL/Print234.cpp      >> VL234f.cpp
 	@sed $(VL234F_SUBS) ../src/VL/PrintBase.cpp     >> VL234f.cpp
 	@echo "#include <ctype.h>"                      >> VL234f.cpp
@@ -135,7 +134,6 @@ vl234i_no_io: vl234i_base
 
 vl234i: vl234i_base
 	@echo "\n#include <stdio.h>"                    >> VL234i.hpp
-	@echo "\n#include <string.h>"                   >> VL234i.hpp
 	@sed $(VL234I_SUBS) ../include/VL/PrintBase.hpp >> VL234i.hpp
 	@sed $(VL234I_SUBS) ../include/VL/Print234.hpp  >> VL234i.hpp
 	@echo "\n#include <iostream>"                   >> VL234i.hpp
@@ -143,7 +141,7 @@ vl234i: vl234i_base
 	@echo "\n#undef VL_NO_REAL\n#undef VL_PRINT_INT"  >> VL234i.hpp
 	@echo "\n#endif"                                >> VL234i.hpp
 
-	@sed $(VL234I_SUBS) ../include/VL/PrintBase.hpp >> VL234i.cpp
+	@echo "#include <string.h>"                     >> VL234i.cpp
 	@sed $(VL234I_SUBS) ../src/VL/Print234.cpp      >> VL234i.cpp
 	@sed $(VL234I_SUBS) ../src/VL/PrintBase.cpp     >> VL234i.cpp
 	@echo "#include <ctype.h>"                      >> VL234i.cpp

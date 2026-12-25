@@ -9,7 +9,6 @@
 
 #include "VL/Mat4.hpp"
 
-
 TMat4::TMat4(TElt a, TElt b, TElt c, TElt d,
              TElt e, TElt f, TElt g, TElt h,
              TElt i, TElt j, TElt k, TElt l,
@@ -105,6 +104,25 @@ bool TMat4::operator != (const TMat4& m) const
     return x != m.x || y != m.y || z != m.z || w != m.w;
 }
 
+bool TMat4::operator < (const TMat4& a) const
+{
+    return x < a.x && y < a.y && z < a.z && w < a.w;
+}
+
+bool TMat4::operator > (const TMat4& a) const
+{
+    return x > a.x && y > a.y && z > a.z && w > a.w;
+}
+
+bool TMat4::operator <= (const TMat4& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z && w <= a.w;
+}
+
+bool TMat4::operator >= (const TMat4& a) const
+{
+    return x >= a.x && y >= a.y && z >= a.z && w >= a.w;
+}
 
 TMat4 TMat4::operator + (const TMat4& m) const
 {
@@ -305,16 +323,14 @@ TMat4 oprod(const TVec4& a, const TVec4& b)
 
 void TMat4::MakeZero()
 {
-    TElt* data = &x.x;
-
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 16; i++)
-        data[i] = vl_zero;
+        elt[i] = vl_zero;
 }
 
 void TMat4::MakeIdentity()
 {
-    TVec4* row = &x;
-
+    VL_ASP_DECL(Vec* row = &x);
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j++)
             if (i == j)
@@ -325,8 +341,7 @@ void TMat4::MakeIdentity()
 
 void TMat4::MakeDiag(TVec4 d)
 {
-    TVec4* row = &x;
-
+    VL_ASP_DECL(Vec* row = &x);
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j++)
             if (i == j)
@@ -337,8 +352,7 @@ void TMat4::MakeDiag(TVec4 d)
 
 void TMat4::MakeDiag(TElt k)
 {
-    TVec4* row = &x;
-
+    VL_ASP_DECL(Vec* row = &x);
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j++)
             if (i == j)
@@ -349,10 +363,9 @@ void TMat4::MakeDiag(TElt k)
 
 void TMat4::MakeBlock(TElt k)
 {
-    TElt* data = &x.x;
-
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 16; i++)
-        data[i] = k;
+        elt[i] = k;
 }
 
 TMat3 TMat4::AsMat3() const

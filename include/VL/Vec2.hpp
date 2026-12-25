@@ -13,9 +13,11 @@
 // --- Vec2 Class -------------------------------------------------------------
 
 
-class TVec2 : public VLVecType
+class TVec2
 {
 public:
+    VL_VEC_TYPE(TElt, 2);
+
     // Constructors
     TVec2();
     TVec2(TElt x, TElt y);                 // (x, y)
@@ -28,7 +30,7 @@ public:
     explicit TVec2(TElt s);
     explicit TVec2(const TElt v[]);
 
-    template<class T, class U = typename T::IsVec> explicit TVec2(const T& v);
+    template<class T, VL_V_DIM> explicit TVec2(const T& v);
 
     // Accessor functions
     int          Elts() const { return 2; };   // Element count
@@ -45,7 +47,7 @@ public:
     TVec2&       operator =  (VLAxis k);
     TVec2&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> TVec2& operator = (const T& v);
+    template<class T, VL_V_DIM> TVec2& operator = (const T& v);
 
     TVec2&       operator += (const TVec2& a);
     TVec2&       operator -= (const TVec2& a);
@@ -57,10 +59,10 @@ public:
     // Comparison operators
     bool         operator == (const TVec2& a) const; // v == a?
     bool         operator != (const TVec2& a) const; // v != a?
-    bool         operator <  (const TVec2& a) const; // All v.i <  a.i?
-    bool         operator >  (const TVec2& a) const; // All v.i >  a.i?
-    bool         operator <= (const TVec2& a) const; // All v.i <= a.i?
-    bool         operator >= (const TVec2& a) const; // All v.i >= a.i?
+    bool         operator <  (const TVec2& a) const; // All v_i <  a_i?
+    bool         operator >  (const TVec2& a) const; // All v_i >  a_i?
+    bool         operator <= (const TVec2& a) const; // All v_i <= a_i?
+    bool         operator >= (const TVec2& a) const; // All v_i >= a_i?
 
     // Arithmetic operators
     TVec2        operator + (const TVec2& a) const;  // v + a
@@ -78,8 +80,13 @@ public:
     TVec2&       MakeBlock(TElt k = vl_one);         // All-k vector
 
     // Data
-    TElt  x;
-    TElt  y;
+    union
+    {
+        TElt elts[2];
+        struct { TElt x, y; };
+        struct { TElt u, v; };
+        struct { TElt r, g; };
+    };
 };
 
 
@@ -97,6 +104,7 @@ TVec2 norm_safe(const TVec2& v);                 // v / || v ||, handles || v ||
 TVec2 inv      (const TVec2& v);                 // inverse: 1 / v
 #endif
 TVec2 abs      (const TVec2& v);                 // abs(v_i)
+TElt  sum      (const TVec2& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -130,32 +138,32 @@ inline TVec2::TVec2(const TElt v[]) :
 
 template<class T, class U> inline TVec2::TVec2(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = TElt(v[i]);
 }
 
 inline TElt& TVec2::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const TElt& TVec2::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline TElt* TVec2::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const TElt* TVec2::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline TVec2& TVec2::operator = (const TVec2& v)
@@ -168,9 +176,9 @@ inline TVec2& TVec2::operator = (const TVec2& v)
 
 template<class T, class U> inline TVec2& TVec2::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = TElt(v[i]);
 
     return *this;
@@ -350,6 +358,11 @@ inline TVec2 inv(const TVec2& v)
 inline TVec2 abs(const TVec2& v)
 {
     return TVec2(abs(v.x), abs(v.y));
+}
+
+inline TElt sum(const TVec2& v)
+{
+    return v.x + v.y;
 }
 
 inline TVec2& TVec2::MakeUnit(int i, TElt k)

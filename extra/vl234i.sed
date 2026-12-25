@@ -1,7 +1,7 @@
 s/VL_NS_BEGIN//
 s/VL_NS_END//
-s/VL_V_SUFF(\([^)]*\))/\1i/
-s/VL_M_SUFF(\([^)]*\))/\1i/
+s/VL_VS(\([^)]*\))/\1i/
+s/VL_MS(\([^)]*\))/\1i/
 s/TElt/int/g
 s/TVec2/Vec2i/g
 s/TVec3/Vec3i/g

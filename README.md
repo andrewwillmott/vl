@@ -36,4 +36,8 @@ using, plus src/VL. This is the usual approach for MSVC projects on Windows, as
 there is not the same facility for system-installed development libraries there.
 
 The [extra](extra) directory contains single .hpp/.cpp pairs for cut-down
-variants of the library, for quick use in smaller projects.
+variants of the library, for quick use in smaller projects. Use 'make' to
+regenerate them after library changes.
+
+The [unit_tests](unit_tests) directory contains a set of clanker-generated unit
+tests, a simple 'make' will run them.

@@ -41,7 +41,7 @@ int vl_fprintf(FILE* file, const char* format, int n, const TElt* v, int width, 
     const char* s2 = s1 + l1 + 1;   // vector end
     size_t      l2 = strlen(s2);
 
-    int result = (int) fwrite(s0, l0, sizeof(char), file);
+    int result = (int) fwrite(s0, sizeof(char), l0, file);
 
     for (int i = 0; i < n - 1; i++)
     {
@@ -50,7 +50,7 @@ int vl_fprintf(FILE* file, const char* format, int n, const TElt* v, int width, 
     #else
         result += fprintf(file, sf, width, precision, double(v[i]));
     #endif
-        result += (int) fwrite(s1, l1, sizeof(char), file);
+        result += (int) fwrite(s1, sizeof(char), l1, file);
     }
 
     if (n > 0)
@@ -60,7 +60,7 @@ int vl_fprintf(FILE* file, const char* format, int n, const TElt* v, int width, 
         result += fprintf(file, sf, width, precision, double(v[n - 1]));
     #endif
 
-    result += (int) fwrite(s2, l2, sizeof(char), file);
+    result += (int) fwrite(s2, sizeof(char), l2, file);
     return result;
 }
 
@@ -78,20 +78,20 @@ int vl_fprintf(FILE* file, const char* format, int nr, int nc, const TElt* m, in
     const char* s2 = s1 + l1 + 1;   // matrix end
     size_t      l2 = strlen(s2);
 
-    int result = (int) fwrite(s0, l0, sizeof(char), file);
+    int result = (int) fwrite(s0, sizeof(char), l0, file);
 
     for (int i = 0; i < nr - 1; i++)
     {
         result += vl_fprintf(file, sf, nc, m, width, precision);
         m += nc;
 
-        result += (int) fwrite(s1, l1, sizeof(char), file);
+        result += (int) fwrite(s1, sizeof(char), l1, file);
     }
 
     if (nr > 0)
         result += vl_fprintf(file, sf, nc, m, width, precision);
 
-    result += (int) fwrite(s2, l2, sizeof(char), file);
+    result += (int) fwrite(s2, sizeof(char), l2, file);
     return result;
 }
 
@@ -109,20 +109,20 @@ int vl_fprintf(FILE* file, const char* format, int ns, int nr, int nc, const TEl
     const char* s2 = s1 + l1 + 1;   // vol end
     size_t      l2 = strlen(s2);
 
-    int result = (int) fwrite(s0, l0, sizeof(char), file);
+    int result = (int) fwrite(s0, sizeof(char), l0, file);
 
     for (int i = 0; i < ns - 1; i++)
     {
         result += vl_fprintf(file, sf, nr, nc, elts, width, precision);
         elts += nr * nc;
 
-        result += (int) fwrite(s1, l1, sizeof(char), file);
+        result += (int) fwrite(s1, sizeof(char), l1, file);
     }
 
     if (ns > 0)
         result += vl_fprintf(file, sf, nr, nc, elts, width, precision);
 
-    result += (int) fwrite(s2, l2, sizeof(char), file);
+    result += (int) fwrite(s2, sizeof(char), l2, file);
     return result;
 }
 

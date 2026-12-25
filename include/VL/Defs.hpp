@@ -1,4 +1,13 @@
-// Default definitions
+/*
+    File:       Defs.hpp
+
+    Function:   Various top-level definitions for VL.
+
+    Copyright:  Andrew Willmott
+*/
+
+#ifndef VL_DEFS_H
+#define VL_DEFS_H
 
 #ifdef VL_NS
     #define VL_NS_BEGIN namespace VL_NS {
@@ -8,6 +17,7 @@
     #define VL_NS_END
 #endif
 
+// Used to allow repeated elements with a stride of zero -- see repeat()
 #define VL_REPEAT 0x7FFFFFFF
 
 #define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
@@ -44,8 +54,49 @@
     #define VL_DELETE delete
 #endif
 
-// Misc
+// GCC anon struct workaround
 
-#ifndef VL_CXX_11
-    #define VL_CXX_11 __cplusplus >= 201103L
+#if defined(__GNUC__) && !defined(__clang__)
+    // When gcc added c++11-style non-POD support in unions, they forgot(?)
+    // to extend it to anon structs. Still the case as of gcc 16.
+    #define VL_ANON_STRUCT_POD
+#endif
+
+#ifdef VL_ANON_STRUCT_POD
+    #define VL_ASP_DECL(X) X
+#else
+    #define VL_ASP_DECL(X)
+#endif
+
+// Shared typedefs and compile constraints on assign/construct interop
+
+// These declare class types and optionally compile-time dimension.
+#define VL_VEC_TYPE(ELT, N) const static int kVDim = N; typedef ELT Elt;
+#define VL_MAT_TYPE(VEC, N) const static int kMDim = N; typedef VEC::Elt Elt; typedef VEC Vec;
+#define VL_VOL_TYPE(MAT, N) const static int kLDim = N; typedef MAT::Elt Elt; typedef MAT::Vec Vec; typedef MAT Mat;
+
+#define VL_VECN_TYPE(ELT) VL_VEC_TYPE(ELT, 0);  // 0 means dimension only known at run-time
+#define VL_MATN_TYPE(VEC) VL_MAT_TYPE(VEC, 0);
+#define VL_VOLN_TYPE(MAT) VL_VOL_TYPE(MAT, 0);
+
+// Template SFINAE machinery for checking if dimensions match. Ensures that
+// dimension mismatches are caught at compile time where possible, even
+// when element types are different.
+template<int NA, int NB> struct VLDim { typedef void NoMatch;};
+template<int N> struct VLDim<N, N> { typedef void RTMatch; typedef void CTMatch; };
+template<int N> struct VLDim<N, 0> { typedef void RTMatch; };
+template<int N> struct VLDim<0, N> { typedef void RTMatch; };
+template<>      struct VLDim<0, 0> { typedef void RTMatch; };
+
+// Codify this so it's easier to change in one place. We allow a template with
+// these tags to be enabled as long as there's no mismatch detectable at compile
+// time. This same check also rules out different entity types. (No assigning
+// vectors to matrices etc.)
+#define VL_V_DIM class U = typename VLDim<kVDim, T::kVDim>::RTMatch
+#define VL_M_DIM class U = typename VLDim<kMDim, T::kMDim>::RTMatch
+#define VL_L_DIM class U = typename VLDim<kLDim, T::kLDim>::RTMatch
+
+#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
+#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
+
 #endif

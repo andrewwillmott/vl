@@ -8,7 +8,16 @@
 #define VL234f_H
 
 #include <cmath>
-// Default definitions
+/*
+    File:       Defs.hpp
+
+    Function:   Various top-level definitions for VL.
+
+    Copyright:  Andrew Willmott
+*/
+
+#ifndef VL_DEFS_H
+#define VL_DEFS_H
 
 #ifdef VL_NS
     #define VL_NS_BEGIN namespace VL_NS {
@@ -18,6 +27,7 @@
     #define VL_NS_END
 #endif
 
+// Used to allow repeated elements with a stride of zero -- see repeat()
 #define VL_REPEAT 0x7FFFFFFF
 
 #define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
@@ -60,6 +70,53 @@
     #define VL_CXX_11 __cplusplus >= 201103L
 #endif
 
+// GCC anon struct workaround
+
+#if defined(__GNUC__) && !defined(__clang__)
+    // When gcc added c++11-style non-POD support in unions, they forgot(?)
+    // to extend it to anon structs. Still the case as of gcc 16.
+    #define VL_ANON_STRUCT_POD
+#endif
+
+#ifdef VL_ANON_STRUCT_POD
+    #define VL_ASP_DECL(X) X
+#else
+    #define VL_ASP_DECL(X)
+#endif
+
+// Shared typedefs and compile constraints on assign/construct interop
+
+// These declare class types and optionally compile-time dimension.
+#define VL_VEC_TYPE(ELT, N) const static int kVDim = N; typedef ELT Elt;
+#define VL_MAT_TYPE(VEC, N) const static int kMDim = N; typedef VEC::Elt Elt; typedef VEC Vec;
+#define VL_VOL_TYPE(MAT, N) const static int kLDim = N; typedef MAT::Elt Elt; typedef MAT::Vec Vec; typedef MAT Mat;
+
+#define VL_VECN_TYPE(ELT) VL_VEC_TYPE(ELT, 0);  // 0 means dimension only known at run-time
+#define VL_MATN_TYPE(VEC) VL_MAT_TYPE(VEC, 0);
+#define VL_VOLN_TYPE(MAT) VL_VOL_TYPE(MAT, 0);
+
+// Template SFINAE machinery for checking if dimensions match. Ensures that
+// dimension mismatches are caught at compile time where possible, even
+// when element types are different.
+template<int NA, int NB> struct VLDim { typedef void NoMatch;};
+template<int N> struct VLDim<N, N> { typedef void RTMatch; typedef void CTMatch; };
+template<int N> struct VLDim<N, 0> { typedef void RTMatch; };
+template<int N> struct VLDim<0, N> { typedef void RTMatch; };
+template<>      struct VLDim<0, 0> { typedef void RTMatch; };
+
+// Codify this so it's easier to change in one place. We allow a template with
+// these tags to be enabled as long as there's no mismatch detectable at compile
+// time. This same check also rules out different entity types. (No assigning
+// vectors to matrices etc.)
+#define VL_V_DIM class U = typename VLDim<kVDim, T::kVDim>::RTMatch
+#define VL_M_DIM class U = typename VLDim<kMDim, T::kMDim>::RTMatch
+#define VL_L_DIM class U = typename VLDim<kLDim, T::kLDim>::RTMatch
+
+#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
+#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
+
+#endif
+
 #ifndef VL_CONSTANTS_H
 #define VL_CONSTANTS_H
 
@@ -67,7 +124,7 @@
 
 enum    VLDiag       { vl_I = 1, vl_minus_I = -1, vl_nI = -1 };
 enum    VLBlock      { vl_zero = 0, vl_one = 1, vl_minus_one = -1, vl_0 = 0, vl_1 = 1, vl_n1 = -1 };
-enum    VLAxis       { vl_x, vl_y, vl_z, vl_w };
+enum    VLAxis       { vl_x, vl_y, vl_z, vl_w                        , vl_px = 0, vl_py, vl_pz, vl_pw };
 enum    VLMinusAxis  { vl_minus_x, vl_minus_y, vl_minus_z, vl_minus_w, vl_nx = 0, vl_ny, vl_nz, vl_nw };
 
 typedef VLAxis      vl_axis;        // e.g., Vecf(10, vl_axis(4)), Vec3f(vl_axis(i))
@@ -91,12 +148,6 @@ const double vl_huge = vld_huge;
 const float  vlf_eps = 1.19209290E-07F;
 const double vld_eps = 2.2204460492503131e-016;
 
-struct VLVecType { typedef void IsVec; typedef float Elt; };
-struct VLMatType { typedef void IsMat; typedef float Elt; };
-struct VLVolType { typedef void IsVol; typedef float Elt; };
-
-#define VL_PREFIX_(PREFIX, NAME) PREFIX ## _ ## NAME
-#define VL_PREFIX(PREFIX, NAME) VL_PREFIX_(PREFIX, NAME)
 #define VL_CS(NAME) VL_PREFIX(vlf, NAME)
 
 #endif
@@ -216,9 +267,11 @@ template<class T> inline T vl_clamp_upper(T x, T max)
 // --- Vec2 Class -------------------------------------------------------------
 
 
-class Vec2f : public VLVecType
+class Vec2f
 {
 public:
+    VL_VEC_TYPE(float, 2);
+
     // Constructors
     Vec2f();
     Vec2f(float x, float y);                 // (x, y)
@@ -231,7 +284,7 @@ public:
     explicit Vec2f(float s);
     explicit Vec2f(const float v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec2f(const T& v);
+    template<class T, VL_V_DIM> explicit Vec2f(const T& v);
 
     // Accessor functions
     int          Elts() const { return 2; };   // Element count
@@ -248,7 +301,7 @@ public:
     Vec2f&       operator =  (VLAxis k);
     Vec2f&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec2f& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec2f& operator = (const T& v);
 
     Vec2f&       operator += (const Vec2f& a);
     Vec2f&       operator -= (const Vec2f& a);
@@ -260,10 +313,10 @@ public:
     // Comparison operators
     bool         operator == (const Vec2f& a) const; // v == a?
     bool         operator != (const Vec2f& a) const; // v != a?
-    bool         operator <  (const Vec2f& a) const; // All v.i <  a.i?
-    bool         operator >  (const Vec2f& a) const; // All v.i >  a.i?
-    bool         operator <= (const Vec2f& a) const; // All v.i <= a.i?
-    bool         operator >= (const Vec2f& a) const; // All v.i >= a.i?
+    bool         operator <  (const Vec2f& a) const; // All v_i <  a_i?
+    bool         operator >  (const Vec2f& a) const; // All v_i >  a_i?
+    bool         operator <= (const Vec2f& a) const; // All v_i <= a_i?
+    bool         operator >= (const Vec2f& a) const; // All v_i >= a_i?
 
     // Arithmetic operators
     Vec2f        operator + (const Vec2f& a) const;  // v + a
@@ -281,8 +334,13 @@ public:
     Vec2f&       MakeBlock(float k = vl_one);         // All-k vector
 
     // Data
-    float  x;
-    float  y;
+    union
+    {
+        float elts[2];
+        struct { float x, y; };
+        struct { float u, v; };
+        struct { float r, g; };
+    };
 };
 
 
@@ -290,16 +348,17 @@ public:
 
 Vec2f operator * (float s, const Vec2f& v);       // s * v
 
-float  dot      (const Vec2f& a, const Vec2f& b); // a . b
+float dot      (const Vec2f& a, const Vec2f& b); // a . b
 Vec2f cross    (const Vec2f& v);                 // ccw orthogonal vector to 'v'. cross(vl_x) = vl_y.
-float  sqrlen   (const Vec2f& v);                 // v . v
+float sqrlen   (const Vec2f& v);                 // v . v
 #ifndef VL_NO_REAL
-float  len      (const Vec2f& v);                 // || v ||
+float len      (const Vec2f& v);                 // || v ||
 Vec2f norm     (const Vec2f& v);                 // v / || v ||
 Vec2f norm_safe(const Vec2f& v);                 // v / || v ||, handles || v || = 0
 Vec2f inv      (const Vec2f& v);                 // inverse: 1 / v
 #endif
 Vec2f abs      (const Vec2f& v);                 // abs(v_i)
+float sum      (const Vec2f& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -333,32 +392,32 @@ inline Vec2f::Vec2f(const float v[]) :
 
 template<class T, class U> inline Vec2f::Vec2f(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = float(v[i]);
 }
 
 inline float& Vec2f::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const float& Vec2f::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 2, "(Vec2::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline float* Vec2f::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const float* Vec2f::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec2f& Vec2f::operator = (const Vec2f& v)
@@ -371,9 +430,9 @@ inline Vec2f& Vec2f::operator = (const Vec2f& v)
 
 template<class T, class U> inline Vec2f& Vec2f::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec2::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = float(v[i]);
 
     return *this;
@@ -555,6 +614,11 @@ inline Vec2f abs(const Vec2f& v)
     return Vec2f(abs(v.x), abs(v.y));
 }
 
+inline float sum(const Vec2f& v)
+{
+    return v.x + v.y;
+}
+
 inline Vec2f& Vec2f::MakeUnit(int i, float k)
 {
     if (i == 0)
@@ -655,9 +719,11 @@ inline bool Vec2f::operator >= (const Vec2f& a) const
 
 class Vec2f;
 
-class Vec3f : public VLVecType
+class Vec3f
 {
 public:
+    VL_VEC_TYPE(float, 3);
+
     // Constructors
     Vec3f();
     Vec3f(float x, float y, float z);         // [x, y, z]
@@ -671,7 +737,7 @@ public:
     explicit Vec3f(float s);
     explicit Vec3f(const float v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec3f(const T& v);
+    template<class T, VL_V_DIM> explicit Vec3f(const T& v);
 
     // Accessor functions
     int          Elts() const { return 3; };   // Element count
@@ -688,7 +754,7 @@ public:
     Vec3f&       operator =  (VLAxis k);
     Vec3f&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec3f& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec3f& operator = (const T& v);
 
     Vec3f&       operator += (const Vec3f& a);
     Vec3f&       operator -= (const Vec3f& a);
@@ -701,6 +767,8 @@ public:
     bool         operator == (const Vec3f& a) const; // v == a?
     bool         operator != (const Vec3f& a) const; // v != a?
     bool         operator <  (const Vec3f& a) const; // All v.i <  a.i?
+    bool         operator >  (const Vec3f& a) const; // All v.i >  a.i?
+    bool         operator <= (const Vec3f& a) const; // All v.i <= a.i?
     bool         operator >= (const Vec3f& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -723,9 +791,22 @@ public:
     const Vec2f& AsVec2() const;
 
     // Data
-    float x;
-    float y;
-    float z;
+    union
+    {
+        float elts[3];
+        struct { float x, y, z; };
+        struct { float u, v, s; };
+        struct { float r, g, b; };
+    #ifdef VL_ANON_STRUCT_POD
+        Vec2f xy;
+        Vec2f rg;
+        Vec2f uv;
+    #else
+        struct { Vec2f xy; float _w; }; struct { float _x; Vec2f yz; };
+        struct { Vec2f rg; float _b; }; struct { float _r; Vec2f gb; };
+        struct { Vec2f uv; float _s; }; struct { float _u; Vec2f vs; };
+    #endif
+    };
 };
 
 
@@ -733,20 +814,21 @@ public:
 
 Vec3f operator * (float s, const Vec3f& v);       // s * v
 
-float  dot(const Vec3f& a, const Vec3f& b);       // a . b
+float dot(const Vec3f& a, const Vec3f& b);       // a . b
 Vec3f cross    (const Vec3f& a, const Vec3f& b); // a x b
 Vec3f cross_x  (const Vec3f& v);                 // v x e_x
 Vec3f cross_y  (const Vec3f& v);                 // v x e_y
 Vec3f cross_z  (const Vec3f& v);                 // v x e_z
-float  sqrlen   (const Vec3f& v);                 // v . v
+float sqrlen   (const Vec3f& v);                 // v . v
 #ifndef VL_NO_REAL
-float  len      (const Vec3f& v);                 // || v ||
+float len      (const Vec3f& v);                 // || v ||
 Vec3f norm     (const Vec3f& v);                 // v / || v ||
 Vec3f norm_safe(const Vec3f& v);                 // v / || v ||, handles || v || = 0
 Vec3f inv      (const Vec3f& v);                 // inverse: 1 / v
 Vec2f proj     (const Vec3f& v);                 // homogeneous projection
 #endif
 Vec3f abs      (const Vec3f& v);                 // abs(v_i)
+float sum      (const Vec3f& v);                 // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -768,11 +850,28 @@ inline Vec3f::Vec3f(const Vec3f& v)  :
     z(v.z)
 {}
 
-inline Vec3f::Vec3f(const Vec2f& v, float z_in) :
+inline Vec3f::Vec3f(const Vec2f& v, float zIn) :
     x(v.x),
     y(v.y),
-    z(z_in)
+    z(zIn)
 {}
+
+inline Vec3f::Vec3f(VLBlock k) :
+    x(float(k)),
+    y(float(k)),
+    z(float(k))
+{
+}
+
+inline Vec3f::Vec3f(VLAxis a, float s)
+{
+    MakeUnit(a, s);
+}
+
+inline Vec3f::Vec3f(VLMinusAxis a, float s)
+{
+    MakeUnit(a, -s);
+}
 
 inline Vec3f::Vec3f(float s) :
     x(s),
@@ -788,32 +887,32 @@ inline Vec3f::Vec3f(const float v[]) :
 
 template<class T, class U> inline Vec3f::Vec3f(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = float(v[i]);
 }
 
 inline float& Vec3f::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const float& Vec3f::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 3, "(Vec3::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline float* Vec3f::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const float* Vec3f::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec3f& Vec3f::operator = (const Vec3f& v)
@@ -827,9 +926,9 @@ inline Vec3f& Vec3f::operator = (const Vec3f& v)
 
 template<class T, class U> inline Vec3f& Vec3f::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec3::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = float(v[i]);
 
     return *this;
@@ -1006,23 +1105,6 @@ inline Vec3f& Vec3f::MakeBlock(float k)
 }
 
 
-inline Vec3f::Vec3f(VLBlock k) :
-    x(float(k)),
-    y(float(k)),
-    z(float(k))
-{
-}
-
-inline Vec3f::Vec3f(VLAxis a, float s)
-{
-    MakeUnit(a, s);
-}
-
-inline Vec3f::Vec3f(VLMinusAxis a, float s)
-{
-    MakeUnit(a, -s);
-}
-
 inline Vec3f& Vec3f::operator = (VLBlock k)
 {
     MakeBlock(float(k));
@@ -1056,6 +1138,16 @@ inline bool Vec3f::operator < (const Vec3f& a) const
     return x < a.x && y < a.y && z < a.z;
 }
 
+inline bool Vec3f::operator > (const Vec3f& a) const
+{
+    return x > a.x && y > a.y && z > a.z;
+}
+
+inline bool Vec3f::operator <= (const Vec3f& a) const
+{
+    return x <= a.x && y <= a.y && z <= a.z;
+}
+
 inline bool Vec3f::operator >= (const Vec3f& a) const
 {
     return x >= a.x && y >= a.y && z >= a.z;
@@ -1063,14 +1155,13 @@ inline bool Vec3f::operator >= (const Vec3f& a) const
 
 inline Vec2f& Vec3f::AsVec2()
 {
-    return (Vec2f&) *this;
+    return xy;
 }
 
 inline const Vec2f& Vec3f::AsVec2() const
 {
-    return (const Vec2f&) *this;
+    return xy;
 }
-
 
 inline float dot(const Vec3f& a, const Vec3f& b)
 {
@@ -1142,6 +1233,11 @@ inline Vec3f abs(const Vec3f& v)
     return Vec3f(abs(v.x), abs(v.y), abs(v.z));
 }
 
+inline float sum(const Vec3f& v)
+{
+    return v.x + v.y + v.z;
+}
+
 #endif
 
 #ifndef VLF_VEC4_H
@@ -1154,9 +1250,11 @@ inline Vec3f abs(const Vec3f& v)
 class Vec2f;
 class Vec3f;
 
-class Vec4f : public VLVecType
+class Vec4f
 {
 public:
+    VL_VEC_TYPE(float, 4);
+
     // Constructors
     Vec4f();
     Vec4f(float x, float y, float z, float w);      // [x, y, z, w]
@@ -1170,7 +1268,7 @@ public:
     explicit Vec4f(float s);
     explicit Vec4f(const float v[]);
 
-    template<class T, class U = typename T::IsVec> explicit Vec4f(const T& v);
+    template<class T, VL_V_DIM> explicit Vec4f(const T& v);
 
     // Accessor functions
     int          Elts() const { return 4; };   // Element count
@@ -1187,7 +1285,7 @@ public:
     Vec4f&       operator =  (VLAxis k);
     Vec4f&       operator =  (VLMinusAxis k);
 
-    template<class T, class U = typename T::IsVec> Vec4f& operator = (const T& v);
+    template<class T, VL_V_DIM> Vec4f& operator = (const T& v);
 
     Vec4f&       operator += (const Vec4f& a);
     Vec4f&       operator -= (const Vec4f& a);
@@ -1200,6 +1298,8 @@ public:
     bool         operator == (const Vec4f& a) const; // v == a ?
     bool         operator != (const Vec4f& a) const; // v != a ?
     bool         operator <  (const Vec4f& a) const; // All v.i <  a.i?
+    bool         operator >  (const Vec4f& a) const; // All v.i >  a.i?
+    bool         operator <= (const Vec4f& a) const; // All v.i <= a.i?
     bool         operator >= (const Vec4f& a) const; // All v.i >= a.i?
 
     // Arithmetic operators
@@ -1224,10 +1324,22 @@ public:
     const Vec3f& AsVec3() const;
 
     // Data
-    float x;
-    float y;
-    float z;
-    float w;
+    union
+    {
+        float elts[4];
+        struct { float x, y, z, w; };
+        struct { float r, g, b, a; };
+        struct { float u, v, s, t; };
+    #ifdef VL_ANON_STRUCT_POD
+        Vec2f xy; Vec3f xyz;
+        Vec2f rg; Vec3f rgb;
+        Vec2f uv; Vec3f uvs;
+    #else
+        struct { Vec3f xyz; float _w; }; struct { float _x; Vec3f yzw; }; struct { Vec2f xy; Vec2f zw; }; struct { float _x1; Vec2f yz; float _w1; };
+        struct { Vec3f rgb; float _a; }; struct { float _r; Vec3f gba; }; struct { Vec2f rg; Vec2f ba; }; struct { float _r1; Vec2f gb; float _a1; };
+        struct { Vec3f uvs; float _t; }; struct { float _u; Vec3f vst; }; struct { Vec2f uv; Vec2f st; }; struct { float _u1; Vec2f vs; float _t1; };
+    #endif
+    };
 };
 
 
@@ -1235,17 +1347,18 @@ public:
 
 Vec4f operator * (float s, const Vec4f& v);    // s * v
 
-float  dot  (const Vec4f& a, const Vec4f& b);  // a . b
+float dot  (const Vec4f& a, const Vec4f& b);  // a . b
 Vec4f cross(const Vec4f& a, const Vec4f& b, const Vec4f& c); // 4D cross prod.
-float  sqrlen   (const Vec4f& v);              // v . v
+float sqrlen   (const Vec4f& v);              // v . v
 #ifndef VL_NO_REAL
-float  len      (const Vec4f& v);              // || v ||
+float len      (const Vec4f& v);              // || v ||
 Vec4f norm     (const Vec4f& v);              // v / || v ||
 Vec4f norm_safe(const Vec4f& v);              // v / || v ||, handles || v || = 0
 Vec4f inv      (const Vec4f& v);              // inverse: 1 / v
 Vec3f proj     (const Vec4f& v);              // hom. projection
 #endif
 Vec4f abs      (const Vec4f& v);              // abs(v_i)
+float sum      (const Vec4f& v);              // ∑ v_i
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -1269,12 +1382,27 @@ inline Vec4f::Vec4f(const Vec4f& v) :
     w(v.w)
 {}
 
-inline Vec4f::Vec4f(const Vec3f& v, float w_in) :
+inline Vec4f::Vec4f(const Vec3f& v, float wIn) :
     x(v.x),
     y(v.y),
     z(v.z),
-    w(w_in)
+    w(wIn)
 {
+}
+
+inline Vec4f::Vec4f(VLBlock k)
+{
+    MakeBlock(float(k));
+}
+
+inline Vec4f::Vec4f(VLAxis k, float s)
+{
+    MakeUnit(k, s);
+}
+
+inline Vec4f::Vec4f(VLMinusAxis k, float s)
+{
+    MakeUnit(k, -s);
 }
 
 inline Vec4f::Vec4f(float s) :
@@ -1294,32 +1422,32 @@ inline Vec4f::Vec4f(const float v[]) :
 
 template<class T, class U> inline Vec4f::Vec4f(const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim|| v.Elts() == VL_REPEAT, "(Vec4) Vector sizes don't match");
 
-    for (int i = 0; i < v.Elts(); i++)
+    for (int i = 0; i < kVDim; i++)
         (*this)[i] = float(v[i]);
 }
 
 inline float& Vec4f::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline const float& Vec4f::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 4, "(Vec4::[i]) index out of range");
-    return (&x)[i];
+    return elts[i];
 }
 
 inline float* Vec4f::Ref()
 {
-    return &x;
+    return elts;
 }
 
 inline const float* Vec4f::Ref() const
 {
-    return &x;
+    return elts;
 }
 
 inline Vec4f& Vec4f::operator = (const Vec4f& v)
@@ -1334,10 +1462,10 @@ inline Vec4f& Vec4f::operator = (const Vec4f& v)
 
 template<class T, class U> inline Vec4f& Vec4f::operator = (const T& v)
 {
-    VL_ASSERT_MSG(Elts() == v.Elts() || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
+    VL_ASSERT_MSG(v.Elts() == kVDim || v.Elts() == VL_REPEAT, "(Vec4::=) Vector sizes don't match");
 
-    for (int i = 0; i < Elts(); i++)
-        (*this)[i] = Elt(v[i]);
+    for (int i = 0; i < kVDim; i++)
+        (*this)[i] = float(v[i]);
 
     return *this;
 }
@@ -1510,21 +1638,6 @@ inline Vec4f& Vec4f::MakeBlock(float k)
 }
 
 
-inline Vec4f::Vec4f(VLBlock k)
-{
-    MakeBlock(float(k));
-}
-
-inline Vec4f::Vec4f(VLAxis k, float s)
-{
-    MakeUnit(k, s);
-}
-
-inline Vec4f::Vec4f(VLMinusAxis k, float s)
-{
-    MakeUnit(k, -s);
-}
-
 inline Vec4f& Vec4f::operator = (VLBlock k)
 {
     MakeBlock(float(k));
@@ -1545,22 +1658,22 @@ inline Vec4f& Vec4f::operator = (VLMinusAxis k)
 
 inline Vec2f& Vec4f::AsVec2()
 {
-    return (Vec2f&) *this;
+    return xy;
 }
 
 inline const Vec2f& Vec4f::AsVec2() const
 {
-    return (const Vec2f&) *this;
+    return xy;
 }
 
 inline Vec3f& Vec4f::AsVec3()
 {
-    return (Vec3f&) *this;
+    return xyz;
 }
 
 inline const Vec3f& Vec4f::AsVec3() const
 {
-    return (const Vec3f&) *this;
+    return xyz;
 }
 
 
@@ -1603,6 +1716,11 @@ inline Vec4f abs(const Vec4f& v)
     return Vec4f(abs(v.x), abs(v.y), abs(v.z), abs(v.w));
 }
 
+inline float sum(const Vec4f& v)
+{
+    return v.x + v.y + v.z + v.w;
+}
+
 #endif
 
 #ifndef VLF_MAT2_H
@@ -1612,10 +1730,10 @@ inline Vec4f abs(const Vec4f& v)
 
 // --- Mat2 Class -------------------------------------------------------------
 
-class Mat2f : public VLMatType
+class Mat2f
 {
 public:
-    typedef Vec2f Vec;
+    VL_MAT_TYPE(Vec2f, 2);
 
     // Constructors
     Mat2f();
@@ -1623,13 +1741,13 @@ public:
     Mat2f(const Vec2f v0, const Vec2f v1);
     Mat2f(const Mat2f& m);
 
-    Mat2f(Vec2f diagonal);
     Mat2f(VLDiag k);
     Mat2f(VLBlock k);
 
+    explicit Mat2f(Vec2f diagonal);
     explicit Mat2f(const float m[4]);
 
-    template<class T, class U = typename T::IsMat> explicit Mat2f(const T& v);
+    template<class T, VL_M_DIM> explicit Mat2f(const T& v);
 
     // Accessor functions
     int          Elts() const { return 4; };
@@ -1640,7 +1758,7 @@ public:
     const Vec2f& operator [] (int i) const;
 
     float&        operator () (int i, int j);
-    float         operator () (int i, int j) const;
+    float        operator () (int i, int j) const;
 
     float*        Ref();
     const float*  Ref() const;
@@ -1650,7 +1768,7 @@ public:
     Mat2f&       operator =  (VLDiag k);
     Mat2f&       operator =  (VLBlock k);
 
-    template<class T, class U = typename T::IsMat> Mat2f& operator = (const T& m);
+    template<class T, VL_M_DIM> Mat2f& operator = (const T& m);
 
     Mat2f&       operator += (const Mat2f& m);
     Mat2f&       operator -= (const Mat2f& m);
@@ -1661,6 +1779,10 @@ public:
     // Comparison operators
     bool         operator == (const Mat2f& m) const; // M == N?
     bool         operator != (const Mat2f& m) const; // M != N?
+    bool         operator <  (const Mat2f& a) const; // All m_ij <  a_ij?
+    bool         operator >  (const Mat2f& a) const; // All m_ij >  a_ij?
+    bool         operator <= (const Mat2f& a) const; // All m_ij <= a_ij?
+    bool         operator >= (const Mat2f& a) const; // All m_ij >= a_ij?
 
     // Arithmetic operators
     Mat2f        operator + (const Mat2f& m) const;  // M + N
@@ -1679,8 +1801,17 @@ public:
     void         MakeBlock(float k = vl_one);         // all elts = k
 
     // Data
+#ifdef VL_ANON_STRUCT_POD
     Vec2f x;
     Vec2f y;
+#else
+    union
+    {
+        float elts[4];
+        Vec2f row[2];
+        struct { Vec2f x; Vec2f y; };
+    };
+#endif
 };
 
 
@@ -1689,25 +1820,23 @@ public:
 Vec2f& operator *= (Vec2f& v, const Mat2f& m);        // v *= m
 Vec2f  operator *  (const Mat2f& m, const Vec2f& v);  // m * v
 Vec2f  operator *  (const Vec2f& v, const Mat2f& m);  // v * m
-Mat2f  operator *  (const float   s, const Mat2f& m);  // s * m
+Mat2f  operator *  (const float  s, const Mat2f& m);  // s * m
 
-Vec2f  row(const Mat2f& m, int i);             // Return row i of 'm' (same as m[i])
-Vec2f  col(const Mat2f& m, int j);             // Return column i of 'm'
+Vec2f  col(const Mat2f& m, int j);                // Return column i of 'm'
+Vec2f  row(const Mat2f& m, int i);                // Return row i of 'm' (same as m[i])
+
+void   set_col(Mat2f& m, int j, const Vec2f& v);  // Set column i of 'm'
+void   set_row(Mat2f& m, int i, const Vec2f& v);  // Set row i of 'm' (same as m[i] = v)
 
 Mat2f  trans(const Mat2f& m);                  // Transpose
-float   trace(const Mat2f& m);                  // Trace
+float  trace(const Mat2f& m);                  // Trace
 Mat2f  adj  (const Mat2f& m);                  // Adjoint
-float   det  (const Mat2f& m);                  // Determinant
+float  det  (const Mat2f& m);                  // Determinant
 #ifndef VL_NO_REAL
 Mat2f  inv  (const Mat2f& m);                  // Inverse
 #endif
 Mat2f  abs  (const Mat2f& m);                  // abs(m_ij)
 Mat2f  oprod(const Vec2f& a, const Vec2f& b);  // Outer product
-
-// The xform functions help avoid dependence on whether row or column
-// vectors are used to represent points and vectors.
-Vec2f  xform(const Mat2f& m, const Vec2f& v);  // Transform of v by m
-Mat2f  xform(const Mat2f& m, const Mat2f& n);  // Xform v -> m(n(v))
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -1735,11 +1864,6 @@ inline Mat2f::Mat2f(const Mat2f& m) :
 {
 }
 
-inline Mat2f::Mat2f(Vec2f diag)
-{
-    MakeDiag(diag);
-}
-
 inline Mat2f::Mat2f(VLDiag k)
 {
     MakeDiag(float(k));
@@ -1750,31 +1874,39 @@ inline Mat2f::Mat2f(VLBlock k)
     MakeBlock(float(k));
 }
 
-inline Mat2f::Mat2f(const float m[4])
+inline Mat2f::Mat2f(Vec2f diag)
 {
-    float* elts = (float*) this;
+    MakeDiag(diag);
+}
+
+inline Mat2f::Mat2f(const float ma[4])
+{
+    VL_ASP_DECL(float* elts = &x.x);
     for (int i = 0; i < 4; i++)
-        *elts++ = *m++;
+        elts[i] = ma[i];
 }
 
 template<class T, class U> inline Mat2f::Mat2f(const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat2) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat2) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = (Vec*) this);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 }
 
 inline Vec2f& Mat2f::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 2, "(Mat2::[i]) index out of range");
-    return (&x)[i];
+    VL_ASP_DECL(Vec* row = (&x));
+    return row[i];
 }
 
 inline const Vec2f& Mat2f::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 2, "(Mat2::[i]) index out of range");
-    return (&x)[i];
+    VL_ASP_DECL(const Vec* row = (&x));
+    return row[i];
 }
 
 inline float& Mat2f::operator () (int i, int j)
@@ -1782,7 +1914,8 @@ inline float& Mat2f::operator () (int i, int j)
     VL_RANGE_MSG(i, 0, 2, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 2, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(Vec* row = (&x));
+    return row[i][j];
 }
 
 inline float Mat2f::operator () (int i, int j) const
@@ -1790,17 +1923,20 @@ inline float Mat2f::operator () (int i, int j) const
     VL_RANGE_MSG(i, 0, 2, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 2, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(const Vec* row = (&x));
+    return row[i][j];
 }
 
 inline float* Mat2f::Ref()
 {
-    return &x.x;
+    VL_ASP_DECL(float* elts = &x.x);
+    return elts;
 }
 
 inline const float* Mat2f::Ref() const
 {
-    return &x.x;
+    VL_ASP_DECL(const float* elts = &x.x);
+    return elts;
 }
 
 inline void Mat2f::MakeZero()
@@ -1811,20 +1947,20 @@ inline void Mat2f::MakeZero()
 
 inline void Mat2f::MakeDiag(float k)
 {
-    x.x = k;          x.y = vl_zero;
-    y.x = vl_zero;    y.y = k;
+    x.x = k;       x.y = vl_zero;
+    y.x = vl_zero; y.y = k;
 }
 
 inline void Mat2f::MakeDiag(Vec2f d)
 {
-    x.x = d.x;        x.y = vl_zero;
-    y.x = vl_zero;    y.y = d.y;
+    x.x = d.x;     x.y = vl_zero;
+    y.x = vl_zero; y.y = d.y;
 }
 
 inline void Mat2f::MakeIdentity()
 {
-    x.x = vl_one;     x.y = vl_zero;
-    y.x = vl_zero;    y.y = vl_one;
+    x.x = vl_one;  x.y = vl_zero;
+    y.x = vl_zero; y.y = vl_one;
 }
 
 inline void Mat2f::MakeBlock(float k)
@@ -1855,10 +1991,11 @@ inline Mat2f& Mat2f::operator = (const Mat2f& m)
 
 template<class T, class U> inline Mat2f& Mat2f::operator = (const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat2::=) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat2::=) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = (&x));
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 
     return *this;
 }
@@ -2011,16 +2148,28 @@ inline Vec2f& operator *= (Vec2f& v, const Mat2f& m)
 }
 
 
-inline Vec2f row(const Mat2f& m, int i)
-{
-    VL_INDEX(i, 2);
-    return Vec2f(*(&m.x + i));
-}
-
 inline Vec2f col(const Mat2f& m, int j)
 {
     VL_INDEX(j, 2);
     return Vec2f(m.x[j], m.y[j]);
+}
+
+inline Vec2f row(const Mat2f& m, int i)
+{
+    VL_INDEX(i, 2);
+    return m[i];
+}
+
+inline void set_col(Mat2f& m, int j, const Vec2f& v)
+{
+    VL_INDEX(j, 2);
+    m.x[j] = v.x; m.y[j] = v.y;
+}
+
+inline void set_row(Mat2f& m, int i, const Vec2f& v)
+{
+    VL_INDEX(i, 2);
+    m[i] = v;
 }
 
 inline Mat2f trans(const Mat2f& m)
@@ -2059,10 +2208,10 @@ inline Mat2f adj(const Mat2f& m)
 
 class Vec4f;
 
-class Mat3f : public VLMatType
+class Mat3f
 {
 public:
-    typedef Vec3f Vec;
+    VL_MAT_TYPE(Vec3f, 3);
 
     // Constructors
     Mat3f();
@@ -2072,14 +2221,14 @@ public:
     Mat3f(Vec3f v0, Vec3f v1, Vec3f v2);
     Mat3f(const Mat3f& m);
 
-    Mat3f(Vec3f diagonal);
     Mat3f(VLDiag k);
     Mat3f(VLBlock k);
 
+    explicit Mat3f(Vec3f diagonal);  // diag(M) = diagonal
     explicit Mat3f(const Mat2f& m, float scale = float(vl_1));
     explicit Mat3f(const float m[9]);
 
-    template<class T, class U = typename T::IsMat> explicit Mat3f(const T& v);
+    template<class T, VL_M_DIM> explicit Mat3f(const T& v);
 
     // Accessor functions
     int          Elts() const { return 9; };
@@ -2090,7 +2239,7 @@ public:
     const Vec3f& operator [] (int i) const;
 
     float&        operator () (int i, int j);
-    float         operator () (int i, int j) const;
+    float        operator () (int i, int j) const;
 
     float*        Ref();
     const float*  Ref() const;
@@ -2100,7 +2249,7 @@ public:
     Mat3f&       operator =  (VLDiag k);
     Mat3f&       operator =  (VLBlock k);
 
-    template<class T, class U = typename T::IsMat> Mat3f& operator = (const T& m);
+    template<class T, VL_M_DIM> Mat3f& operator = (const T& m);
 
     Mat3f&       operator += (const Mat3f& m);
     Mat3f&       operator -= (const Mat3f& m);
@@ -2111,6 +2260,10 @@ public:
     // Comparison operators
     bool         operator == (const Mat3f& m) const; // M == N?
     bool         operator != (const Mat3f& m) const; // M != N?
+    bool         operator <  (const Mat3f& a) const; // All m_ij <  a_ij?
+    bool         operator >  (const Mat3f& a) const; // All m_ij >  a_ij?
+    bool         operator <= (const Mat3f& a) const; // All m_ij <= a_ij?
+    bool         operator >= (const Mat3f& a) const; // All m_ij >= a_ij?
 
     // Arithmetic operators
     Mat3f        operator + (const Mat3f& m) const;  // M + N
@@ -2132,9 +2285,19 @@ public:
     Mat2f        AsMat2() const;
 
     // Data
+#ifdef VL_ANON_STRUCT_POD
     Vec3f x;
     Vec3f y;
     Vec3f z;
+#else
+    union
+    {
+        float elt[9];
+        Vec3f row[3];
+        struct { Vec3f x; Vec3f y; Vec3f z; };
+        struct { Vec3f r; Vec3f g; Vec3f b; };
+    };
+#endif
 };
 
 
@@ -2143,26 +2306,23 @@ public:
 Vec3f& operator *= (Vec3f& v, const Mat3f& m);        // v *= m
 Vec3f  operator *  (const Mat3f& m, const Vec3f& v);  // m * v
 Vec3f  operator *  (const Vec3f& v, const Mat3f& m);  // v * m
-Mat3f  operator *  (const float   s, const Mat3f& m);  // s * m
+Mat3f  operator *  (const float  s, const Mat3f& m);  // s * m
 
-Vec3f  row(const Mat3f& m, int i);             // Return row i of 'm' (same as m[i])
-Vec3f  col(const Mat3f& m, int j);             // Return column i of 'm'
+Vec3f  col(const Mat3f& m, int j);                // Return column i of 'm'
+Vec3f  row(const Mat3f& m, int i);                // Return row i of 'm' (same as m[i])
+
+void   set_col(Mat3f& m, int j, const Vec3f& v);  // Set column i of 'm'
+void   set_row(Mat3f& m, int i, const Vec3f& v);  // Set row i of 'm' (same as m[i] = v)
 
 Mat3f  trans(const Mat3f& m);                  // Transpose
-float   trace(const Mat3f& m);                  // Trace
+float  trace(const Mat3f& m);                  // Trace
 Mat3f  adj  (const Mat3f& m);                  // Adjoint
-float   det  (const Mat3f& m);                  // Determinant
+float  det  (const Mat3f& m);                  // Determinant
 #ifndef VL_NO_REAL
 Mat3f  inv  (const Mat3f& m);                  // Inverse
 #endif
 Mat3f  abs  (const Mat3f& m);                  // abs(m_ij)
 Mat3f  oprod(const Vec3f& a, const Vec3f& b);  // Outer product
-
-// The xform functions help avoid dependence on whether row or column
-// vectors are used to represent points and vectors.
-Vec3f  xform(const Mat3f& m, const Vec3f& v);  // Transform of v by m
-Vec2f  xform(const Mat3f& m, const Vec2f& v);  // Hom. xform of v by m
-Mat3f  xform(const Mat3f& m, const Mat3f& n);  // Xform v -> m(n(v))
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -2197,11 +2357,6 @@ inline Mat3f::Mat3f(const Mat3f& m) :
 {
 }
 
-inline Mat3f::Mat3f(Vec3f d)
-{
-    MakeDiag(d);
-}
-
 inline Mat3f::Mat3f(VLDiag k)
 {
     MakeDiag(float(k));
@@ -2212,31 +2367,41 @@ inline Mat3f::Mat3f(VLBlock k)
     MakeBlock(float(k));
 }
 
-inline Mat3f::Mat3f(const float m[9])
+inline Mat3f::Mat3f(Vec3f d)
 {
-    float* elts = (float*) this;
+    MakeDiag(d);
+}
+
+inline Mat3f::Mat3f(const float ma[9])
+{
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 9; i++)
-        *elts++ = *m++;
+        elt[i] = ma[i];
 }
 
 template<class T, class U> inline Mat3f::Mat3f(const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat3) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat3) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 }
 
 inline Vec3f& Mat3f::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 3, "(Mat3::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i];
 }
 
 inline const Vec3f& Mat3f::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 3, "(Mat3::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i];
 }
 
 inline float& Mat3f::operator () (int i, int j)
@@ -2244,7 +2409,8 @@ inline float& Mat3f::operator () (int i, int j)
     VL_RANGE_MSG(i, 0, 3, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 3, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i][j];
 }
 
 inline float Mat3f::operator () (int i, int j) const
@@ -2252,17 +2418,20 @@ inline float Mat3f::operator () (int i, int j) const
     VL_RANGE_MSG(i, 0, 3, "(Mat2::(i,j)) index out of range");
     VL_RANGE_MSG(j, 0, 3, "(Mat2::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i][j];
 }
 
 inline float* Mat3f::Ref()
 {
-    return &x.x;
+    VL_ASP_DECL(Elt* elt = &x.x);
+    return elt;
 }
 
 inline const float* Mat3f::Ref() const
 {
-    return &x.x;
+    VL_ASP_DECL(const Elt* elt = &x.x);
+    return elt;
 }
 
 inline void Mat3f::MakeZero()
@@ -2319,10 +2488,11 @@ inline Mat3f& Mat3f::operator = (VLBlock k)
 
 template<class T, class U> inline Mat3f& Mat3f::operator = (const T& m)
 {
-   VL_ASSERT_MSG(m.Rows() == Rows()|| m.Rows() == VL_REPEAT, "(Mat3::=) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat3::=) Matrix rows don't match");
 
-   for (int i = 0; i < Rows(); i++)
-       (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 
    return *this;
 }
@@ -2372,20 +2542,31 @@ inline Vec3f& operator *= (Vec3f& v, const Mat3f& m)
     return v;
 }
 
-inline Vec3f row(const Mat3f& m, int i)
-{
-    VL_INDEX(i, 3);
-    return Vec3f(*(&m.x + i));
-}
-
 inline Vec3f col(const Mat3f& m, int j)
 {
     VL_INDEX(j, 3);
     return Vec3f(m.x[j], m.y[j], m.z[j]);
 }
 
-#endif
+inline Vec3f row(const Mat3f& m, int i)
+{
+    VL_INDEX(i, 3);
+    return m[i];
+}
 
+inline void set_col(Mat3f& m, int j, const Vec3f& v)
+{
+    VL_INDEX(j, 3);
+    m.x[j] = v.x; m.y[j] = v.y; m.z[j] = v.z;
+}
+
+inline void set_row(Mat3f& m, int i, const Vec3f& v)
+{
+    VL_INDEX(i, 3);
+    m[i] = v;
+}
+
+#endif
 
 #ifndef VLF_MAT4_H
 #define VLF_MAT4_H
@@ -2396,10 +2577,10 @@ inline Vec3f col(const Mat3f& m, int j)
 
 class Vec3f;
 
-class Mat4f : public VLMatType
+class Mat4f
 {
 public:
-    typedef Vec4f Vec;
+    VL_MAT_TYPE(Vec4f, 4);
 
     // Constructors
     Mat4f();
@@ -2410,14 +2591,14 @@ public:
     Mat4f(Vec4f v0, Vec4f v1, Vec4f v2, Vec4f v3);
     Mat4f(const Mat4f& m);
 
-    Mat4f(Vec4f diagonal);
     Mat4f(VLDiag k);
     Mat4f(VLBlock k);
 
+    explicit Mat4f(Vec4f diagonal);
     explicit Mat4f(const Mat3f& m, float scale = float(vl_1));
     explicit Mat4f(const float data[16]);
 
-    template<class T, class U = typename T::IsMat> explicit Mat4f(const T& v);
+    template<class T, VL_M_DIM> explicit Mat4f(const T& v);
 
     // Accessor functions
     int          Elts() const { return 16; };
@@ -2428,7 +2609,7 @@ public:
     const Vec4f& operator [] (int i) const;
 
     float&        operator () (int i, int j);
-    float         operator () (int i, int j) const;
+    float        operator () (int i, int j) const;
 
     float*        Ref();
     const float*  Ref() const;
@@ -2438,7 +2619,7 @@ public:
     Mat4f&       operator =  (VLDiag k);
     Mat4f&       operator =  (VLBlock k);
 
-    template<class T, class U = typename T::IsMat> Mat4f& operator = (const T& m);
+    template<class T, VL_M_DIM> Mat4f& operator = (const T& m);
 
     Mat4f&       operator += (const Mat4f& m);
     Mat4f&       operator -= (const Mat4f& m);
@@ -2449,6 +2630,10 @@ public:
     // Comparison operators
     bool         operator == (const Mat4f& m) const; // M == N?
     bool         operator != (const Mat4f& m) const; // M != N?
+    bool         operator <  (const Mat4f& a) const; // All m_ij <  a_ij?
+    bool         operator >  (const Mat4f& a) const; // All m_ij >  a_ij?
+    bool         operator <= (const Mat4f& a) const; // All m_ij <= a_ij?
+    bool         operator >= (const Mat4f& a) const; // All m_ij >= a_ij?
 
     // Arithmetic operators
     Mat4f        operator + (const Mat4f& m) const;  // M + N
@@ -2470,10 +2655,20 @@ public:
     Mat3f        AsMat3() const;
 
     // Data
+#ifdef VL_ANON_STRUCT_POD
     Vec4f x;
     Vec4f y;
     Vec4f z;
     Vec4f w;
+#else
+    union
+    {
+        float elt[16];
+        Vec4f row[4];
+        struct { Vec4f x; Vec4f y; Vec4f z; Vec4f w; };
+        struct { Vec4f r; Vec4f g; Vec4f b; Vec4f a; };
+    };
+#endif
 };
 
 
@@ -2482,26 +2677,23 @@ public:
 Vec4f& operator *= (Vec4f& a, const Mat4f& m);        // v *= m
 Vec4f  operator *  (const Mat4f& m, const Vec4f& v);  // m * v
 Vec4f  operator *  (const Vec4f& v, const Mat4f& m);  // v * m
-Mat4f  operator *  (const float   s, const Mat4f& m);  // s * m
+Mat4f  operator *  (const float  s, const Mat4f& m);  // s * m
 
-Vec4f  row(const Mat4f& m, int i);             // Return row i of 'm' (same as m[i])
-Vec4f  col(const Mat4f& m, int j);             // Return column i of 'm'
+Vec4f  col(const Mat4f& m, int j);                // Return column i of 'm'
+Vec4f  row(const Mat4f& m, int i);                // Return row i of 'm' (same as m[i])
+
+void   set_col(Mat4f& m, int j, const Vec4f& v);  // Set column i of 'm'
+void   set_row(Mat4f& m, int i, const Vec4f& v);  // Set row i of 'm' (same as m[i] = v)
 
 Mat4f  trans(const Mat4f& m);                  // Transpose
-float   trace(const Mat4f& m);                  // Trace
+float  trace(const Mat4f& m);                  // Trace
 Mat4f  adj  (const Mat4f& m);                  // Adjoint
-float   det  (const Mat4f& m);                  // Determinant
+float  det  (const Mat4f& m);                  // Determinant
 #ifndef VL_NO_REAL
 Mat4f  inv  (const Mat4f& m);                  // Inverse
 #endif
 Mat4f  abs  (const Mat4f& m);                  // abs(m_ij)
 Mat4f  oprod(const Vec4f& a, const Vec4f& b);  // Outer product
-
-// The xform functions help avoid dependence on whether row or column
-// vectors are used to represent points and vectors.
-Vec4f  xform(const Mat4f& m, const Vec4f& v);  // Transform of v by m
-Vec3f  xform(const Mat4f& m, const Vec3f& v);  // Hom. xform of v by m
-Mat4f  xform(const Mat4f& m, const Mat4f& n);  // Xform v -> m(n(v))
 
 
 // --- Inlines ----------------------------------------------------------------
@@ -2526,11 +2718,6 @@ inline Mat4f::Mat4f(const Mat4f& m) :
 {
 }
 
-inline Mat4f::Mat4f(Vec4f d)
-{
-    MakeDiag(d);
-}
-
 inline Mat4f::Mat4f(VLDiag k)
 {
     MakeDiag(float(k));
@@ -2541,57 +2728,71 @@ inline Mat4f::Mat4f(VLBlock k)
     MakeBlock(float(k));
 }
 
-inline Mat4f::Mat4f(const float m[16])
+inline Mat4f::Mat4f(Vec4f d)
 {
-    float* elts = (float*) this;
+    MakeDiag(d);
+}
+
+inline Mat4f::Mat4f(const float ma[16])
+{
+    VL_ASP_DECL(Elt* elt = &x.x);
     for (int i = 0; i < 16; i++)
-        *elts++ = *m++;
+        elt[i] = ma[i];
 }
 
 template<class T, class U> inline Mat4f::Mat4f(const T& m)
 {
-    VL_ASSERT_MSG(m.Rows() == Rows() || m.Rows() == VL_REPEAT, "(Mat4) Matrix rows don't match");
+    VL_ASSERT_MSG(m.Rows() == kMDim || m.Rows() == VL_REPEAT, "(Mat4) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 }
 
 inline Vec4f& Mat4f::operator [] (int i)
 {
     VL_RANGE_MSG(i, 0, 4, "(Mat4::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i];
 }
 
 inline const Vec4f& Mat4f::operator [] (int i) const
 {
     VL_RANGE_MSG(i, 0, 4, "(Mat4::[i]) index out of range");
-    return (&x)[i];
+
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i];
 }
 
 inline float& Mat4f::operator () (int i, int j)
 {
-    VL_RANGE_MSG(i, 0, 4, "(Mat2::(i,j)) index out of range");
-    VL_RANGE_MSG(j, 0, 4, "(Mat2::(i,j)) index out of range");
+    VL_RANGE_MSG(i, 0, 4, "(Mat4::(i,j)) index out of range");
+    VL_RANGE_MSG(j, 0, 4, "(Mat4::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(Vec* row = &x);
+    return row[i][j];
 }
 
 inline float Mat4f::operator () (int i, int j) const
 {
-    VL_RANGE_MSG(i, 0, 4, "(Mat2::(i,j)) index out of range");
-    VL_RANGE_MSG(j, 0, 4, "(Mat2::(i,j)) index out of range");
+    VL_RANGE_MSG(i, 0, 4, "(Mat4::(i,j)) index out of range");
+    VL_RANGE_MSG(j, 0, 4, "(Mat4::(i,j)) index out of range");
 
-    return (&x)[i][j];
+    VL_ASP_DECL(const Vec* row = &x);
+    return row[i][j];
 }
 
 inline float* Mat4f::Ref()
 {
-    return &x.x;
+    VL_ASP_DECL(Elt* elt = &x.x);
+    return elt;
 }
 
 inline const float* Mat4f::Ref() const
 {
-    return &x.x;
+    VL_ASP_DECL(const Elt* elt = &x.x);
+    return elt;
 }
 
 inline Mat4f& Mat4f::operator = (VLDiag k)
@@ -2608,10 +2809,11 @@ inline Mat4f& Mat4f::operator = (VLBlock k)
 
 template<class T, class U> inline Mat4f& Mat4f::operator = (const T& m)
 {
-    VL_ASSERT_MSG(Rows() == m.Rows() || m.Rows() == VL_REPEAT, "(Mat4::=) Matrix rows don't match");
+    VL_ASSERT_MSG(kMDim == m.Rows() || m.Rows() == VL_REPEAT, "(Mat4::=) Matrix rows don't match");
 
-    for (int i = 0; i < Rows(); i++)
-        (*this)[i] = m[i];
+    VL_ASP_DECL(Vec* row = &x);
+    for (int i = 0; i < kMDim; i++)
+        row[i] = m[i];
 
     return *this;
 }
@@ -2626,16 +2828,28 @@ inline Mat4f operator * (float s, const Mat4f& m)
     return m * s;
 }
 
-inline Vec4f row(const Mat4f& m, int i)
-{
-    VL_INDEX(i, 4);
-    return Vec4f(*(&m.x + i));
-}
-
 inline Vec4f col(const Mat4f& m, int j)
 {
     VL_INDEX(j, 4);
     return Vec4f(m.x[j], m.y[j], m.z[j], m.w[j]);
+}
+
+inline Vec4f row(const Mat4f& m, int i)
+{
+    VL_INDEX(i, 4);
+    return m[i];
+}
+
+inline void set_col(Mat4f& m, int j, const Vec4f& v)
+{
+    VL_INDEX(j, 4);
+    m.x[j] = v.x; m.y[j] = v.y; m.z[j] = v.z; m.w[j] = v.w;
+}
+
+inline void set_row(Mat4f& m, int i, const Vec4f& v)
+{
+    VL_INDEX(i, 4);
+    m[i] = v;
 }
 
 #endif
@@ -2748,11 +2962,11 @@ Quatf SLerp(const Quatf& q1, const Quatf& q2, float s); // Return spherical inte
 Quatf FastRenormalize(const Quatf& q);                 // Renormalizes a mostly-already-normalized quaternion.
 Quatf QuatConstrain(const Quatf& q1, const Quatf& q2); // Return q2 adjusted so lerp between q1 & q2 takes shortest path.
 
-float  CosAngle(const Quatf& a, const Quatf& b);     // Returns cosine of the angle of the rotation from 'a' to 'b', e.g., that between (a x p) and (b x p)
-float  Angle   (const Quatf& a, const Quatf& b);     // Returns the angle of the rotation from 'a' to 'b', e.g., that between (a x p) and (b x p)
+float CosAngle(const Quatf& a, const Quatf& b);     // Returns cosine of the angle of the rotation from 'a' to 'b', e.g., that between (a x p) and (b x p)
+float Angle   (const Quatf& a, const Quatf& b);     // Returns the angle of the rotation from 'a' to 'b', e.g., that between (a x p) and (b x p)
 
-float  CosArcLength(const Quatf& a, const Quatf& b); // Returns cos of "geodesic distance" -- length of shortest arc between a and b in S3 (on the 4D sphere). This is half the angle of rotation due to the double-cover property of quaternions.
-float  ArcLength   (const Quatf& a, const Quatf& b); // Returns "geodesic distance" -- length of shortest arc/angle between a and b in S3 (on the 4D sphere).
+float CosArcLength(const Quatf& a, const Quatf& b); // Returns cos of "geodesic distance" -- length of shortest arc between a and b in S3 (on the 4D sphere). This is half the angle of rotation due to the double-cover property of quaternions.
+float ArcLength   (const Quatf& a, const Quatf& b); // Returns "geodesic distance" -- length of shortest arc/angle between a and b in S3 (on the 4D sphere).
 
 void  DecomposeTwist(const Quatf& q, const Vec3f& axis, Quatf* noTwist, Quatf* twist); // Decomposes q into a 'noTwist' rotation around 'axis', and a residual 'twist' rotation.
 
@@ -2992,121 +3206,107 @@ inline Quatf ExpUnit3(const Vec3f& lq)
 #ifndef VL_TRANSFORM_H
 #define VL_TRANSFORM_H
 
-Mat2f CRot2f   (float theta);
-Mat2f RRot2f   (float theta);
-Mat2f Scale2f  (const Vec2f& s);
+// Vector transforms. Note: all rotations are right-handed.
+Mat2f Scale2f  (float        s);  // Scale 2D row or column vector by 's'
+Mat2f Scale2f  (const Vec2f& s);  // Scale 2D row or column vector by 's'
+Mat2f CRot2f   (float theta);      // Rotate 2D column vector by 'theta' in radians: v' = CRot2f() * v
+Mat2f RRot2f   (float theta);      // Rotate 2D row vector by 'theta' in radians: v' = v * RRot2f()
 
-// Note: all rotations are right-handed.
-Mat3f Scale3f  (const Vec3f& s);                     // Scales vector by 's'
-Mat3f CRot3f   (const Vec3f& axis, float theta);      // Rotate col vector around axis by theta in radians.
-Mat3f RRot3f   (const Vec3f& axis, float theta);      // Rotate row vector around axis by theta in radians
-Mat3f CRot3f   (VLAxis       axis, float theta);      // Rotate col vector around axis by theta in radians.
-Mat3f RRot3f   (VLAxis       axis, float theta);      // Rotate row vector around axis by theta in radians
-Mat3f CRot3f   (const Vec4f& q);                     // Rotate col vector using given quaternion
-Mat3f RRot3f   (const Vec4f& q);                     // Rotate row vector using given quaternion
-Mat3f CRot3f   (const Vec3f& from, const Vec3f& to); // Rotates col vector 'from' to vector 'to'
-Mat3f RRot3f   (const Vec3f& from, const Vec3f& to); // Rotates row vector 'from' to vector 'to'
+Mat3f Scale3f  (float        s);                     // Scale 3D row or col vector by 's'
+Mat3f Scale3f  (const Vec3f& s);                     // Scale 3D row or col vector by 's'
+Mat3f CRot3f   (const Vec3f& axis, float theta);      // Rotate col vector around 'axis' by 'theta' in radians
+Mat3f RRot3f   (const Vec3f& axis, float theta);      // Rotate row vector around 'axis' by 'theta' in radians
+Mat3f CRot3f   (VLAxis       axis, float theta);      // Rotate col vector around 'axis' by 'theta' in radians
+Mat3f RRot3f   (VLAxis       axis, float theta);      // Rotate row vector around 'axis' by 'theta' in radians
+Mat3f CRot3f   (const Vec4f& q);                     // Rotate col vector by quaternion 'q'
+Mat3f RRot3f   (const Vec4f& q);                     // Rotate row vector by quaternion 'q'
+Mat3f CRot3f   (const Vec3f& from, const Vec3f& to); // Rotate col vector 'from' to vector 'to'
+Mat3f RRot3f   (const Vec3f& from, const Vec3f& to); // Rotate row vector 'from' to vector 'to'
 
-Mat3f HScale3f (const Vec2f& s);     // Scale2f as 3x3 homogeneous matrix
-Mat3f HCRot3f  (float theta);         // Rot2f as 3x3 homogeneous matrix on col vectors: see 'proj'.
-Mat3f HRRot3f  (float theta);         // Rot2f as 3x3 homogeneous matrix on row vectors: see 'proj'
-Mat3f HCTrans3f(const Vec2f& t);     // Given 2d translation as 3x3 homogeneous matrix on col vectors
-Mat3f HRTrans3f(const Vec2f& t);     // Given 2d translation as 3x3 homogeneous matrix on row vectors
+// Point transforms via N+1-dim homogeneous transform matrices
+Mat3f HScale3f (float         s);                    // Scale2f as 3x3 homogeneous matrix
+Mat3f HScale3f (const Vec2f& s2);                    // Scale2f as 3x3 homogeneous matrix
+Mat3f HCRot3f  (float theta);                         // Rot2 as 3x3 homogeneous matrix on col vectors
+Mat3f HRRot3f  (float theta);                         // Rot2 as 3x3 homogeneous matrix on row vectors
+Mat3f HRot3f   (const Mat2f& rot);                   // [CR]Rot2 as 3x3 homogeneous matrix
+Mat3f HCTrans3f(const Vec2f& t);                     // Given 2d translation as 3x3 homogeneous matrix on col vectors
+Mat3f HRTrans3f(const Vec2f& t);                     // Given 2d translation as 3x3 homogeneous matrix on row vectors
 
-Mat4f HScale4f (const Vec3f& s);     // Scale3f as 4x4 homogeneous matrix
-Mat4f HCRot4f  (const Vec3f& axis, float theta);       // CRot3f as 4x4 homogeneous matrix
-Mat4f HRRot4f  (const Vec3f& axis, float theta);       // RRot3f as 4x4 homogeneous matrix
-Mat4f HCRot4f  (VLAxis       axis, float theta);       // CRot3f as 4x4 homogeneous matrix
-Mat4f HRRot4f  (VLAxis       axis, float theta);       // RRot3f as 4x4 homogeneous matrix
-Mat4f HCRot4f  (const Vec4f& q);                      // CRot3f as 4x4 homogeneous matrix
-Mat4f HRRot4f  (const Vec4f& q);                      // RRot3f as 4x4 homogeneous matrix
-Mat4f HCRot4f  (const Vec3f& from, const Vec3f& to);  // CRot3f as 4x4 homogeneous matrix
-Mat4f HRRot4f  (const Vec3f& from, const Vec3f& to);  // RRot3f as 4x4 homogeneous matrix
-Mat4f HCTrans4f(const Vec3f& t);     // Given 3d translation as 4x4 homogeneous matrix on col vectors
-Mat4f HRTrans4f(const Vec3f& t);     // Given 3d translation as 4x4 homogeneous matrix on row vectors
+Mat3f HCScaleRotTrans3f(float s, const Mat2f& cr, const Vec2f& t);  // Classic scale/rotate/translate in one transform.
+Mat3f HRScaleRotTrans3f(float s, const Mat2f& rr, const Vec2f& t);  // Classic scale/rotate/translate in one transform.
+Mat3f HCRotTrans3f     (        const Mat2f& cr, const Vec2f& t);  // Rotate/translate in one transform.
+Mat3f HRRotTrans3f     (        const Mat2f& rr, const Vec2f& t);  // Rotate/translate in one transform.
+Mat3f HCAbout3f        (        const Mat2f& ct, const Vec2f& t);  // Scale/rotate col vector about 't'. E.g., HCAbout3(CRot2(..), pivot)
+Mat3f HRAbout3f        (        const Mat2f& rt, const Vec2f& t);  // Scale/rotate row vector about 't'. E.g., HRAbout3(RRot2(..), pivot)
 
-Vec2f HApply(Vec2f v, const Mat3f& m);  // Apply given affine row-vector transform 'm' to 'v'
-Vec3f HApply(Vec3f v, const Mat4f& m);  // Apply given affine row-vector transform 'm' to 'v'
-Vec2f HApply(const Mat3f& m, Vec2f v);  // Apply given affine col-vector transform 'm' to 'v'
-Vec3f HApply(const Mat4f& m, Vec3f v);  // Apply given affine col-vector transform 'm' to 'v'
+Mat4f HScale4f (float        s);                     // Scale3f as 4x4 homogeneous matrix
+Mat4f HScale4f (const Vec3f& s3);                    // Scale3f as 4x4 homogeneous matrix
+Mat4f HCRot4f  (const Vec3f& axis, float theta);      // CRot3f as 4x4 homogeneous matrix
+Mat4f HRRot4f  (const Vec3f& axis, float theta);      // RRot3f as 4x4 homogeneous matrix
+Mat4f HCRot4f  (VLAxis       axis, float theta);      // CRot3f as 4x4 homogeneous matrix
+Mat4f HRRot4f  (VLAxis       axis, float theta);      // RRot3f as 4x4 homogeneous matrix
+Mat4f HCRot4f  (const Vec4f& q);                     // CRot3f as 4x4 homogeneous matrix
+Mat4f HRRot4f  (const Vec4f& q);                     // RRot3f as 4x4 homogeneous matrix
+Mat4f HCRot4f  (const Vec3f& from, const Vec3f& to); // CRot3f as 4x4 homogeneous matrix
+Mat4f HRRot4f  (const Vec3f& from, const Vec3f& to); // RRot3f as 4x4 homogeneous matrix
+Mat4f HRot4   (const Mat3f& rot);                   // [CR]Rot3 as 4x4 homogeneous matrix
+Mat4f HCTrans4f(const Vec3f& t);                     // Given 3d translation as 4x4 homogeneous matrix on col vectors
+Mat4f HRTrans4f(const Vec3f& t);                     // Given 3d translation as 4x4 homogeneous matrix on row vectors
 
-Vec2f HProj(Vec2f v, const Mat3f& m);   // Apply given affine row-vector projection 'm' to 'v'
-Vec3f HProj(Vec3f v, const Mat4f& m);   // Apply given affine row-vector projection 'm' to 'v'
-Vec2f HProj(const Mat3f& m, Vec2f v);   // Apply given affine col-vector projection 'm' to 'v'
-Vec3f HProj(const Mat4f& m, Vec3f v);   // Apply given affine col-vector projection 'm' to 'v'
+Mat4f HCScaleRotTrans4f(float s, const Mat3f& cr, const Vec3f& t);  // Classic scale/rotate/translate in one.
+Mat4f HRScaleRotTrans4f(float s, const Mat3f& rr, const Vec3f& t);  // Classic scale/rotate/translate in one.
+Mat4f      HCRotTrans4f(        const Mat3f& cr, const Vec3f& t);  // Rotate/translate in one.
+Mat4f      HRRotTrans4f(        const Mat3f& rr, const Vec3f& t);  // Rotate/translate in one.
+Mat4f      HCAbout4f   (        const Mat3f& sr, const Vec3f& t);  // Scale/rotate col vector about 't'. E.g., HCAbout4(CRot3(..), pivot)
+Mat4f      HRAbout4f   (        const Mat3f& sr, const Vec3f& t);  // Scale/rotate row vector about 't'. E.g., HRAbout4(RRot3(..), pivot)
 
-// Legacy, strongly recommended you use explicit RRot/CRot calls.
-#ifdef VL_ROW_ORIENT
-inline Mat2f Rot2f(float theta)                            { return RRot2f(theta); }
+Mat4f HCPersp4f(float fovDegH, float fovDegV, float near, float far);  // Returns col-vector perspective transform from horiz/vert fields of view, and near/far clip planes. Classic Y-up/X-right/Z-towards RHS coordinate system.
+Mat4f HRPersp4f(float fovDegH, float fovDegV, float near, float far);  // Returns row-vector perspective transform from horiz/vert fields of view, and near/far clip planes. Classic Y-up/X-right/Z-towards RHS coordinate system.
 
-inline Mat3f Rot3f(const Vec3f& axis, float theta)         { return RRot3f(axis, theta); }
-inline Mat3f Rot3f(const Vec4f& quaternion)               { return RRot3f(quaternion); }
-inline Mat3f Rot3f(const Vec3f& from, const Vec3f& to)    { return RRot3f(from, to); }
 
-inline Mat3f HRot3f  (float theta)                         { return HRRot3f(theta); }
-inline Mat3f HTrans3f(const Vec2f& t)                     { return HRTrans3f(t); }
+// Fast inverses
+Mat2f InvRot2(const Mat2f& R);     // Returns inverse assuming R is a rotation
+Mat3f InvRot3(const Mat3f& R);     // Returns inverse assuming R is a rotation
 
-inline Mat4f HRot4f  (const Vec3f& axis, float theta)      { return HRRot4f(axis, theta); }
-inline Mat4f HRot4f  (const Vec4f& q)                     { return HRRot4f(q); }
-inline Mat4f HRot4f  (const Vec3f& from, const Vec3f& to) { return HRRot4f(from, to); }
-inline Mat4f HTrans4f(const Vec3f& t)                     { return HRTrans4f(t); }
+// Fast inverses for rigid transforms: combinations of rotations, translations, and uniform scalings. (Strictly speaking, scale makes it a similarity transform, but in graphics work 'rigid' is more familiar.)
+// Note: these will also work with non-uniform scale, but only if it is the first transform in the chain.
+Mat3f InvHCRigid(const Mat3f& M);  // Returns inverse assuming M is a rigid transform of col vectors
+Mat3f InvHRRigid(const Mat3f& M);  // Returns inverse assuming M is a rigid transform of row vectors
+Mat4f InvHCRigid(const Mat4f& M);  // Returns inverse assuming M is a rigid transform of col vectors
+Mat4f InvHRRigid(const Mat4f& M);  // Returns inverse assuming M is a rigid transform of row vectors
 
-inline Vec2f xform(const Mat2f& m, const Vec2f& v)
-{ return v * m; }
-inline Mat2f xform(const Mat2f& m, const Mat2f& n)
-{ return n * m; }
+// Inverses for homogenous transforms that include arbitrary non-uniform scales, shears, and reflections
+Mat3f InvHCAffine(const Mat3f& M); // Returns inverse assuming M is an affine transform of col vectors
+Mat3f InvHRAffine(const Mat3f& M); // Returns inverse assuming M is an affine transform of row vectors
+Mat4f InvHCAffine(const Mat4f& M); // Returns inverse assuming M is an affine transform of col vectors
+Mat4f InvHRAffine(const Mat4f& M); // Returns inverse assuming M is an affine transform of row vectors
 
-inline Vec2f xform(const Mat3f& m, const Vec2f& v)
-{ return proj(Vec3f(v, float(1)) * m); }
-inline Vec3f xform(const Mat3f& m, const Vec3f& v)
-{ return v * m; }
-inline Mat3f xform(const Mat3f& m, const Mat3f& n)
-{ return n * m; }
+Mat4f InvHPersp (const Mat4f& P);  // Returns inverse assuming P is a classic perspective matrix: only xx, yy, zw, wz and potentially zz are non-zero.
+                                   // Use on the direct result of H[CR]Persp, but not when combined with any other transform.
 
-inline Vec3f xform(const Mat4f& m, const Vec3f& v)
-{ return proj(Vec4f(v, float(1)) * m); }
-inline Vec4f xform(const Mat4f& m, const Vec4f& v)
-{ return v * m; }
-inline Mat4f xform(const Mat4f& m, const Mat4f& n)
-{ return n * m; }
+// Convenience routines for transforming points: Apply = affine (S/R/T), Proj = full perspective transform.
+Vec2f HApply(Vec2f v, const Mat3f& m);  // Apply affine transform 'm' to row-vector 'v'
+Vec3f HApply(Vec3f v, const Mat4f& m);  // Apply affine transform 'm' to row-vector 'v'
+Vec2f HApply(const Mat3f& m, Vec2f v);  // Apply affine transform 'm' to col-vector 'v'
+Vec3f HApply(const Mat4f& m, Vec3f v);  // Apply affine transform 'm' to col-vector 'v'
 
-#else
-inline Mat2f Rot2f(float theta)                            { return CRot2f(theta); }
-
-inline Mat3f Rot3f(const Vec3f& axis, float theta)         { return CRot3f(axis, theta); }
-inline Mat3f Rot3f(const Vec4f& quaternion)               { return CRot3f(quaternion); }
-inline Mat3f Rot3f(const Vec3f& from, const Vec3f& to)    { return CRot3f(from, to); }
-
-inline Mat3f HRot3f  (float theta)                         { return HCRot3f(theta); }
-inline Mat3f HTrans3f(const Vec2f& t)                     { return HCTrans3f(t); }
-
-inline Mat4f HRot4f  (const Vec3f& axis, float theta)      { return HCRot4f(axis, theta); }
-inline Mat4f HRot4f  (const Vec4f& q)                     { return HCRot4f(q); }
-inline Mat4f HRot4f  (const Vec3f& from, const Vec3f& to) { return HCRot4f(from, to); }
-inline Mat4f HTrans4f(const Vec3f& t)                     { return HCTrans4f(t); }
-
-inline Vec2f xform(const Mat2f& m, const Vec2f& v)
-{ return m * v; }
-inline Mat2f xform(const Mat2f& m, const Mat2f& n)
-{ return m * n; }
-
-inline Vec2f xform(const Mat3f& m, const Vec2f& v)
-{ return proj(m * Vec3f(v, float(1))); }
-inline Vec3f xform(const Mat3f& m, const Vec3f& v)
-{ return m * v; }
-inline Mat3f xform(const Mat3f& m, const Mat3f& n)
-{ return m * n; }
-
-inline Vec3f xform(const Mat4f& m, const Vec3f& v)
-{ return proj(m * Vec4f(v, float(1))); }
-inline Vec4f xform(const Mat4f& m, const Vec4f& v)
-{ return m * v; }
-inline Mat4f xform(const Mat4f& m, const Mat4f& n)
-{ return m * n; }
-#endif
+Vec2f HProj(Vec2f v, const Mat3f& m);   // Apply projective transform 'm' to row-vector 'v'
+Vec3f HProj(Vec3f v, const Mat4f& m);   // Apply projective transform 'm' to row-vector 'v'
+Vec2f HProj(const Mat3f& m, Vec2f v);   // Apply projective transform 'm' to col-vector 'v'
+Vec3f HProj(const Mat4f& m, Vec3f v);   // Apply projective transform 'm' to col-vector 'v'
 
 
 // --- Inlines ----------------------------------------------------------------
+
+inline Mat2f Scale2f(float s)
+{
+    return Mat2f(Vec2f(s));
+}
+
+inline Mat2f Scale2f(const Vec2f& sv)
+{
+    return Mat2f(sv);
+}
 
 inline Mat3f CRot3f(const Quatf& q)
 {
@@ -3118,6 +3318,41 @@ inline Mat3f RRot3f(const Quatf& q)
     return RRotFromQuat(q);
 }
 
+inline Mat3f Scale3f(float s)
+{
+    return Mat3f(Vec3f(s));
+}
+
+inline Mat3f Scale3f(const Vec3f& sv)
+{
+    return Mat3f(sv);
+}
+
+inline Mat3f HScale3f(float s)
+{
+    return Mat3f(Vec3f(s, s, float(1)));
+}
+
+inline Mat3f HScale3f(const Vec2f& sv)
+{
+    return Mat3f(Vec3f(sv, float(1)));
+}
+
+inline Mat3f HRot3f(const Mat2f& rot)
+{
+    return Mat3f(rot, float(1));
+}
+
+inline Mat4f HScale4f(float s)
+{
+    return Mat4f(Vec4f(s, s, s, float(1)));
+}
+
+inline Mat4f HScale4f(const Vec3f& sv)
+{
+    return Mat4f(Vec4f(sv, float(1)));
+}
+
 inline Mat4f HCRot4f(const Quatf& q)
 {
     return Mat4f(CRotFromQuat(q));
@@ -3126,6 +3361,83 @@ inline Mat4f HCRot4f(const Quatf& q)
 inline Mat4f HRRot4f(const Quatf& q)
 {
     return Mat4f(RRotFromQuat(q));
+}
+
+inline Mat4f HRot4(const Mat3f& rot)
+{
+    return Mat4f(rot, float(1));
+}
+
+inline Mat3f HCScaleRotTrans3f(float s, const Mat2f& cr, const Vec2f& t)
+{
+    Mat3f result(s * cr);
+    result.x.z = t.x;
+    result.y.z = t.y;
+    return result;
+}
+
+inline Mat3f HRScaleRotTrans3f(float s, const Mat2f& rr, const Vec2f& t)
+{
+    Mat3f result(s * rr);
+    result.z.xy = t;
+    return result;
+}
+
+inline Mat3f HCRotTrans3f(const Mat2f& cr, const Vec2f& t)
+{
+    Mat3f result(cr);
+    result.x.z = t.x;
+    result.y.z = t.y;
+    return result;
+}
+
+inline Mat3f HRRotTrans3f(const Mat2f& rr, const Vec2f& t)
+{
+    Mat3f result(rr);
+    result.z.xy = t;
+    return result;
+}
+
+inline Mat4f HCScaleRotTrans4f(float s, const Mat3f& cr, const Vec3f& t)
+{
+    Mat4f result(s * cr);
+    result.x.w = t.x;
+    result.y.w = t.y;
+    result.z.w = t.z;
+    return result;
+}
+
+inline Mat4f HRScaleRotTrans4f(float s, const Mat3f& rr, const Vec3f& t)
+{
+    Mat4f result(s * rr);
+    result.w.xyz = t;
+    return result;
+}
+
+inline Mat4f HCRotTrans4f(const Mat3f& cr, const Vec3f& t)
+{
+    Mat4f result(cr);
+    result.x.w = t.x;
+    result.y.w = t.y;
+    result.z.w = t.z;
+    return result;
+}
+
+inline Mat4f HRRotTrans4f(const Mat3f& rr, const Vec3f& t)
+{
+    Mat4f result(rr);
+    result.w.xyz = t;
+    return result;
+}
+
+inline Mat2f InvRot2(const Mat2f& M)
+{
+    return trans(M);
+}
+
+inline Mat3f InvRot3(const Mat3f& M)
+{
+    return trans(M);
 }
 
 inline Vec2f HApply(Vec2f v, const Mat3f& m)
@@ -3175,8 +3487,6 @@ inline Vec3f HProj(const Mat4f& m, Vec3f v)
 #endif
 
 #include <stdio.h>
-
-#include <string.h>
 
 #ifndef VL_PRINT_BASE_H
 #define VL_PRINT_BASE_H
@@ -3349,6 +3659,16 @@ inline int sn_adv(char*& str, size_t& size, int chars)
 
 #if VL_CXX_11
 
+// Compilers can't check the fmt rather than call site...
+#ifdef __GNUC__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-security"
+#endif
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wformat-security"
+#endif
+
 template<class... Args> inline int snprintf_adv(char*& str, size_t& size, const char* fmt, Args... args)
 {
     int chars = snprintf(str, size, fmt, args...);
@@ -3372,10 +3692,10 @@ template<class S, class... Args> S& ssprintf(S& str, const char* fmt, Args... ar
 {
     size_t size = str.capacity();
     str.resize(size);
-    int chars = snprintf(str.data(), size + 1, fmt, args...);
+    int chars = snprintf((char*) str.data(), size + 1, fmt, args...);
     str.resize(chars);
     if (chars >= size)
-        snprintf(str.data(), chars + 1, fmt, args...);
+        snprintf((char*) str.data(), chars + 1, fmt, args...);
     return str;
 }
 
@@ -3385,10 +3705,10 @@ template<class S, class... Args> S& ssprintf_adv(S& str, size_t& cursor, const c
     VL_ASSERT(cursor <= size);
 
     str.resize(size);
-    int chars = snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
+    int chars = snprintf((char*) str.data() + cursor, size + 1 - cursor, fmt, args...);
     str.resize(cursor + chars);
     if (cursor + chars >= size)
-        snprintf(str.data() + cursor, chars + 1, fmt, args...);
+        snprintf((char*) str.data() + cursor, chars + 1, fmt, args...);
     cursor += chars;
     return str;
 }
@@ -3403,10 +3723,10 @@ template<class S, class... Args> S& vl_ssprintf(S& str, const char* fmt, Args...
 {
     size_t size = str.capacity();
     str.resize(size);
-    int chars = vl_snprintf(str.data(), size + 1, fmt, args...);
+    int chars = vl_snprintf((char*) str.data(), size + 1, fmt, args...);
     str.resize(chars);
     if (chars >= size)
-        vl_snprintf(str.data(), chars + 1, fmt, args...);
+        vl_snprintf((char*) str.data(), chars + 1, fmt, args...);
     return str;
 }
 
@@ -3416,10 +3736,10 @@ template<class S, class... Args> inline S& vl_ssprintf_adv(S& str, size_t& curso
     VL_ASSERT(cursor <= size);
 
     str.resize(size);
-    int chars = vl_snprintf(str.data() + cursor, size + 1 - cursor, fmt, args...);
+    int chars = vl_snprintf((char*) str.data() + cursor, size + 1 - cursor, fmt, args...);
     str.resize(cursor + chars);
     if (cursor + chars >= size)
-        vl_snprintf(str.data() + cursor, chars + 1, fmt, args...);
+        vl_snprintf((char*) str.data() + cursor, chars + 1, fmt, args...);
     cursor += chars;
     return str;
 }
@@ -3439,6 +3759,13 @@ template<class... Args> int vl_print(Args... args)
 {
     return vl_fprint(stdout, args...);
 }
+
+#ifdef __GNUC__
+#pragma GCC diagnostic pop
+#endif
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
 
 #endif
 
